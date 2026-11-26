@@ -98,7 +98,10 @@ class OrganizationMember(OrganizationMemberMixin, models.Model):
                     update_fields.append('avatar')
                 self.user.save(update_fields=update_fields)
 
-        self.user.task_locks.filter(task__project__organization=self.organization).delete()
+            self.user.project_memberships.filter(project__organization_id=self.organization_id, enabled=True).update(
+                enabled=False
+            )
+            self.user.task_locks.filter(task__project__organization_id=self.organization_id).delete()
 
 
 OrganizationMixin = load_func(settings.ORGANIZATION_MIXIN)

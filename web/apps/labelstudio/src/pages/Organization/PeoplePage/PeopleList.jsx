@@ -1,37 +1,58 @@
 import { formatDistance } from "date-fns";
-import { useCallback, useEffect, useState } from "react";
-import { Avatar } from "@humansignal/ui";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Avatar, Button } from "@humansignal/ui";
 import { Pagination, Spinner } from "../../../components";
 import { usePage, usePageSize } from "../../../components/Pagination/Pagination";
-import { useAPI } from "../../../providers/ApiProvider";
+import { API } from "../../../providers/ApiProvider";
 import { cn } from "../../../utils/bem";
 import { isDefined } from "../../../utils/helpers";
 import "./PeopleList.prefix.css";
 import { CopyableTooltip } from "../../../components/CopyableTooltip/CopyableTooltip";
 
-export const PeopleList = ({ onSelect, selectedUser, defaultSelected }) => {
-  const api = useAPI();
+export const PeopleList = ({ organizationId, onSelect, selectedUser, defaultSelected, refreshVersion }) => {
   const [usersList, setUsersList] = useState();
-  const [currentPage] = usePage("page", 1);
-  const [currentPageSize] = usePageSize("page_size", 30);
+  const [currentPage, setCurrentPage] = usePage("page", 1);
+  const [currentPageSize, setCurrentPageSize] = usePageSize("page_size", 30);
   const [totalItems, setTotalItems] = useState(0);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const pagination = useRef({ page: currentPage, pageSize: currentPageSize });
+  const latestRequest = useRef(0);
+  const restoredSelection = useRef(false);
   const hasRoleColumn = usersList?.some(({ role_label }) => role_label);
 
-  const fetchUsers = useCallback(async (page, pageSize) => {
-    const response = await api.callApi("memberships", {
-      params: {
-        pk: 1,
-        contributed_to_projects: 1,
-        page,
-        page_size: pageSize,
-      },
-    });
+  const fetchUsers = useCallback(
+    async (page, pageSize) => {
+      pagination.current = { page, pageSize };
+      const request = ++latestRequest.current;
+      const getPage = (number) =>
+        API.invoke("memberships", {
+          pk: organizationId,
+          contributed_to_projects: 1,
+          exclude_removed: 1,
+          page: number,
+          page_size: pageSize,
+        });
+      let response = await getPage(page);
+      const needsFirstPage = page > 1 && response?.$meta?.status === 404;
+      if (needsFirstPage) response = await getPage(1);
+      if (request !== latestRequest.current) return;
 
-    if (response.results) {
+      setLoadFailed(!response?.results);
+      if (!response?.results) return;
+      if (needsFirstPage) {
+        page = 1;
+        const url = new URL(location.href);
+        url.searchParams.set("page", "1");
+        history.replaceState(history.state, "", url);
+      }
+      pagination.current = { page, pageSize };
+      setCurrentPage(page);
+      setCurrentPageSize(pageSize);
       setUsersList(response.results);
       setTotalItems(response.count);
-    }
-  }, []);
+    },
+    [organizationId, setCurrentPage, setCurrentPageSize],
+  );
 
   const selectUser = useCallback(
     (user) => {
@@ -41,20 +62,22 @@ export const PeopleList = ({ onSelect, selectedUser, defaultSelected }) => {
         onSelect?.(user);
       }
     },
-    [selectedUser],
+    [onSelect, selectedUser],
   );
 
   useEffect(() => {
-    fetchUsers(currentPage, currentPageSize);
-  }, []);
+    const { page, pageSize } = pagination.current;
+    fetchUsers(page, pageSize);
+  }, [fetchUsers, refreshVersion]);
 
   useEffect(() => {
-    if (isDefined(defaultSelected) && usersList) {
+    if (!restoredSelection.current && isDefined(defaultSelected) && usersList) {
+      restoredSelection.current = true;
       const selected = usersList.find(({ user }) => user.id === Number(defaultSelected));
 
       if (selected) selectUser(selected.user);
     }
-  }, [usersList, defaultSelected]);
+  }, [usersList, defaultSelected, selectUser]);
 
   return (
     <>
@@ -86,7 +109,18 @@ export const PeopleList = ({ onSelect, selectedUser, defaultSelected }) => {
                           <Avatar user={user} size="large" />
                         </CopyableTooltip>
                       </div>
-                      <div className={cn("people-list").elem("field").mix("email").toClassName()}>{user.email}</div>
+                      <div className={cn("people-list").elem("field").mix("email").toClassName()}>
+                        <button
+                          type="button"
+                          className="text-left hover:underline"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            selectUser(user);
+                          }}
+                        >
+                          {user.email}
+                        </button>
+                      </div>
                       <div className={cn("people-list").elem("field").mix("name").toClassName()}>
                         {user.first_name} {user.last_name}
                       </div>
@@ -103,9 +137,17 @@ export const PeopleList = ({ onSelect, selectedUser, defaultSelected }) => {
                 })}
               </div>
             </div>
-          ) : (
+          ) : !loadFailed ? (
             <div className={cn("people-list").elem("loading").toClassName()}>
               <Spinner size={36} />
+            </div>
+          ) : null}
+          {loadFailed && (
+            <div className="flex items-center gap-base p-base" role="alert">
+              Couldn’t load members.
+              <Button look="outlined" size="small" onClick={() => fetchUsers(currentPage, currentPageSize)}>
+                Retry
+              </Button>
             </div>
           )}
         </div>

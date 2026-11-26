@@ -239,3 +239,54 @@ def test_admin_manages_members_of_one_project(organization, projects):
     assert ProjectMember.objects.get(user=annotator, project=project).enabled
     assert client.put(url, {'user_ids': []}, format='json').status_code == 204
     assert not project.members.filter(enabled=True).exists()
+
+
+def test_owner_removes_member_without_losing_annotations(organization, projects):
+    project, _ = projects
+    user, member = add_member(organization, OrganizationRole.ANNOTATOR)
+    delegated_admin, _ = add_member(organization, OrganizationRole.ADMIN)
+    assignment = ProjectMember.objects.create(user=user, project=project)
+    other_organization = OrganizationFactory()
+    OrganizationMember.objects.create(user=user, organization=other_organization)
+    other_project = ProjectFactory(organization=other_organization)
+    other_assignment = ProjectMember.objects.create(user=user, project=other_project)
+
+    task = TaskFactory(project=project)
+    result = [{'from_name': 'choice', 'to_name': 'text', 'type': 'choices', 'value': {'choices': ['yes']}}]
+    annotation = AnnotationFactory(task=task, project=project, completed_by=user, result=result)
+    member_url = f'/api/organizations/{organization.pk}/memberships/{user.pk}/'
+    annotation_url = f'/api/annotations/{annotation.pk}/'
+    affected_client = APIClient()
+    login(affected_client, user)
+    assert affected_client.get(annotation_url).status_code == 200
+
+    client = APIClient()
+    login(client, delegated_admin)
+    assert client.delete(member_url).status_code == 403
+
+    login(client, organization.created_by)
+    assert (
+        client.delete(f'/api/organizations/{organization.pk}/memberships/{organization.created_by_id}/').status_code
+        == 405
+    )
+    assert client.delete(member_url).status_code == 204
+    assert client.delete(member_url).status_code == 404
+    member.refresh_from_db()
+    user.refresh_from_db()
+    assignment.refresh_from_db()
+    other_assignment.refresh_from_db()
+    assert member.deleted_at is not None
+    assert user.active_organization_id == other_organization.pk
+    assert not assignment.enabled
+    assert other_assignment.enabled
+    assert affected_client.get(f'/api/projects/{project.pk}/').status_code == 404
+    assert affected_client.get(f'/api/projects/{other_project.pk}/').status_code == 200
+
+    roster = client.get(f'/api/organizations/{organization.pk}/memberships', {'exclude_removed': 'true'}).data
+    assert {row['user']['id'] for row in roster['results']} == {delegated_admin.pk, organization.created_by_id}
+    response = client.get(annotation_url)
+    assert response.status_code == 200
+    assert response.data['result'] == result
+    assert f'Deleted User {user.pk}' in response.data['created_username']
+    annotation.refresh_from_db()
+    assert annotation.completed_by_id == user.pk

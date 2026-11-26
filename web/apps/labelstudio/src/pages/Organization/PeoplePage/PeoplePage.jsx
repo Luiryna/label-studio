@@ -20,6 +20,8 @@ export const PeoplePage = () => {
   const toast = useToast();
   const [selectedUser, setSelectedUser] = useState(null);
   const [invitationOpen, setInvitationOpen] = useState(false);
+  const [peopleVersion, setPeopleVersion] = useState(0);
+  const currentUser = window.APP_SETTINGS?.user;
 
   useUpdatePageTitle("People");
 
@@ -27,7 +29,8 @@ export const PeoplePage = () => {
     (user) => {
       setSelectedUser(user);
 
-      localStorage.setItem("selectedUser", user?.id);
+      if (user) localStorage.setItem("selectedUser", user.id);
+      else localStorage.removeItem("selectedUser");
     },
     [setSelectedUser],
   );
@@ -72,13 +75,25 @@ export const PeoplePage = () => {
       </div>
       <div className={cn("people").elem("content").toClassName()}>
         <PeopleList
+          organizationId={currentUser?.activeOrganizationId}
+          refreshVersion={peopleVersion}
           selectedUser={selectedUser}
           defaultSelected={defaultSelected}
-          onSelect={(user) => selectUser(user)}
+          onSelect={selectUser}
         />
 
         {selectedUser ? (
-          <SelectedUser user={selectedUser} onClose={() => selectUser(null)} />
+          <SelectedUser
+            key={selectedUser.id}
+            user={selectedUser}
+            organizationId={currentUser?.activeOrganizationId}
+            canRemove={currentUser?.canRemoveOrganizationMembers && currentUser.id !== selectedUser.id}
+            onClose={() => selectUser(null)}
+            onRemoved={() => {
+              selectUser(null);
+              setPeopleVersion((version) => version + 1);
+            }}
+          />
         ) : (
           isFF(FF_LSDV_E_297) && <HeidiTips collection="organizationPage" />
         )}

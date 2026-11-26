@@ -6,6 +6,7 @@ from core.feature_flags import flag_set
 from core.mixins import GetParentObjectMixin
 from core.utils.common import load_func
 from django.conf import settings
+from django.db import transaction
 from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.utils.functional import cached_property
@@ -31,7 +32,6 @@ from rest_framework.response import Response
 from rest_framework.settings import api_settings
 from rest_framework.views import APIView
 from tasks.models import Annotation
-from users.models import User
 
 from label_studio.core.permissions import ViewClassPermission, all_permissions
 from label_studio.core.utils.params import bool_from_request
@@ -109,6 +109,12 @@ class OrganizationMemberListPagination(PageNumberPagination):
                 type=OpenApiTypes.BOOL,
                 location='query',
                 description='Whether to include projects created and contributed to by the members.',
+            ),
+            OpenApiParameter(
+                name='exclude_removed',
+                type=OpenApiTypes.BOOL,
+                location='query',
+                description='Whether to exclude members who were removed from the organization.',
             ),
         ],
         extensions={
@@ -194,19 +200,16 @@ class OrganizationMemberListAPI(generics.ListAPIView):
 
     def get_queryset(self):
         org = generics.get_object_or_404(self.request.user.organizations, pk=self.kwargs[self.lookup_field])
+        members = org.members
         if flag_set('fix_backend_dev_3134_exclude_deactivated_users', self.request.user):
             serializer = OrganizationMemberListParamsSerializer(data=self.request.GET)
             serializer.is_valid(raise_exception=True)
-            active = serializer.validated_data.get('active')
+            if serializer.validated_data['active']:
+                members = org.active_members
 
-            # return only active users (exclude DISABLED and NOT_ACTIVATED)
-            if active:
-                return org.active_members.prefetch_related('user__om_through').order_by('user__username')
-
-            # organization page to show all members
-            return org.members.prefetch_related('user__om_through').order_by('user__username')
-        else:
-            return org.members.prefetch_related('user__om_through').order_by('user__username')
+        if bool_from_request(self.request.GET, 'exclude_removed', False):
+            members = members.filter(deleted_at__isnull=True)
+        return members.prefetch_related('user__om_through').order_by('user__username')
 
     def list(self, request, *args, **kwargs):
         page = self.paginated_members  # Using cached property to avoid multiple queries
@@ -260,7 +263,7 @@ class OrganizationMemberListAPI(generics.ListAPIView):
             204: OpenApiResponse(description='Member deleted successfully.'),
             405: OpenApiResponse(description='User cannot soft delete self.'),
             404: OpenApiResponse(description='Member not found'),
-            403: OpenApiResponse(description='You can delete members only for your current active organization'),
+            403: OpenApiResponse(description='Only the owner of their active organization can remove members'),
         },
         extensions={
             'x-fern-sdk-group-name': ['organizations', 'members'],
@@ -302,20 +305,20 @@ class OrganizationMemberDetailAPI(GetParentObjectMixin, generics.RetrieveDestroy
         serializer = self.get_serializer(member)
         return Response(serializer.data)
 
+    @transaction.atomic
     def delete(self, request, pk=None, user_pk=None):
         org = self.parent_object
-        if org != request.user.active_organization:
-            raise PermissionDenied('You can delete members only for your current active organization')
+        if org.pk != request.user.active_organization_id or org.created_by_id != request.user.pk:
+            raise PermissionDenied('Only the owner of the active organization can remove members')
 
-        user = get_object_or_404(User, pk=user_pk)
-        member = get_object_or_404(OrganizationMember, user=user, organization=org)
+        member = get_object_or_404(OrganizationMember.objects.select_for_update(), user_id=user_pk, organization=org)
         if member.deleted_at is not None:
             raise NotFound('Member not found')
 
         if member.user_id == request.user.id:
             return Response({'detail': 'User cannot soft delete self'}, status=status.HTTP_405_METHOD_NOT_ALLOWED)
 
-        return self._delete_member(request, user, member)
+        return self._delete_member(request, member.user, member)
 
     def _delete_member(self, request, user, member):
         """Perform the actual member removal. Override in subclasses to add pre-delete hooks."""

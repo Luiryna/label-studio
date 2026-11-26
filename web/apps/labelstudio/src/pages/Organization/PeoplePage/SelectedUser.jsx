@@ -1,7 +1,9 @@
 import { format } from "date-fns";
+import { useRef, useState } from "react";
 import { NavLink } from "react-router-dom";
 import { IconCross } from "@humansignal/icons";
-import { Avatar, Button } from "@humansignal/ui";
+import { Avatar, Button, ModalWindow, useToast } from "@humansignal/ui";
+import { API } from "../../../providers/ApiProvider";
 import { cn } from "../../../utils/bem";
 import "./SelectedUser.prefix.css";
 
@@ -22,7 +24,7 @@ const UserProjectsLinks = ({ projects }) => {
   );
 };
 
-export const SelectedUser = ({ user, onClose }) => {
+export const SelectedUser = ({ user, organizationId, canRemove, onClose, onRemoved }) => {
   const fullName = [user.first_name, user.last_name]
     .filter((n) => !!n)
     .join(" ")
@@ -72,6 +74,76 @@ export const SelectedUser = ({ user, onClose }) => {
       <p className={cn("user-info").elem("last-active").toClassName()}>
         Last activity on: {format(new Date(user.last_activity), "dd MMM yyyy, KK:mm a")}
       </p>
+      {canRemove && <RemoveMember user={user} organizationId={organizationId} onRemoved={onRemoved} />}
+    </div>
+  );
+};
+
+const RemoveMember = ({ user, organizationId, onRemoved }) => {
+  const toast = useToast();
+  const trigger = useRef(null);
+  const [open, setOpen] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  async function remove() {
+    setRemoving(true);
+    setFailed(false);
+    const result = await API.invoke("removeOrganizationMember", { pk: organizationId, userPk: user.id });
+    if (result?.$meta?.status === 204) {
+      toast.show({ message: "Member removed from the organization" });
+      onRemoved();
+      return;
+    }
+    setFailed(true);
+    setRemoving(false);
+  }
+
+  return (
+    <div className="mt-wide border-t border-neutral-border pt-base">
+      <Button
+        ref={trigger}
+        look="outlined"
+        variant="negative"
+        onClick={() => {
+          setFailed(false);
+          setOpen(true);
+        }}
+      >
+        Remove member
+      </Button>
+      <ModalWindow
+        open={open}
+        onOpenChange={(next) => !removing && setOpen(next)}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          trigger.current?.focus();
+        }}
+        title="Remove member?"
+        size="small"
+        trapFocus
+        closeOnScrimClick={false}
+        footer={
+          <div className="flex gap-tight">
+            <Button look="outlined" variant="neutral" disabled={removing} onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="negative" disabled={removing} onClick={remove}>
+              {removing ? "Removing…" : "Remove member"}
+            </Button>
+          </div>
+        }
+      >
+        <p>
+          <strong className="break-all">{user.email}</strong> will lose access to this organization and its projects.
+          Their annotations will stay in the projects and appear under a deleted user label.
+        </p>
+        {failed && (
+          <p className="mt-base text-negative-content" role="alert">
+            Couldn’t remove this member. Try again or refresh the member list.
+          </p>
+        )}
+      </ModalWindow>
     </div>
   );
 };

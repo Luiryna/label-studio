@@ -99,6 +99,8 @@
 
     user: {
       id: {{ user.pk|json_dumps_ensure_ascii|safe }},
+      activeOrganizationId: {{ user.active_organization_id|json_dumps_ensure_ascii|safe }},
+      canRemoveOrganizationMembers: {% if user.pk and user.pk == user.active_organization.created_by_id %}true{% else %}false{% endif %},
       projectAccessRole: "{{ user.project_access_role|default_if_none:'' }}",
       username: "{{user.username}}",
       firstName: "{{user.first_name}}",
