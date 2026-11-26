@@ -1,5 +1,6 @@
 import pytest
 from django.urls import reverse
+from labels_manager.models import Label, LabelLink
 from organizations.models import OrganizationMember
 from organizations.roles import OrganizationRole
 from organizations.tests.factories import OrganizationFactory
@@ -68,6 +69,13 @@ def test_manager_only_lists_and_edits_assigned_projects(organization, projects):
     assert client.get('/api/projects/', {'search': 'Unassigned'}).data['count'] == 0
     assert client.patch(f'/api/projects/{assigned.pk}/', {'title': 'Edited'}, format='json').status_code == 200
     assert client.patch(f'/api/annotations/{annotation.pk}/', {'lead_time': 4}, format='json').status_code == 200
+    task_response = client.get(f'/api/tasks/{task.pk}/', {'annotations_stub': 'true'})
+    assert task_response.status_code == 200
+    author = task_response.data['annotations'][0]['completed_by']
+    assert author['id'] == organization.created_by_id
+    assert author['email'] == organization.created_by.email
+    assert 'phone' not in author
+    assert client.get(f'/api/users/{organization.created_by_id}/').status_code == 403
     assert client.get(f'/api/projects/{unassigned.pk}/').status_code == 404
     assert client.get(f'/api/tasks/{hidden_task.pk}/').status_code == 404
     assert client.get(f'/api/projects/{assigned.pk}/export/formats').status_code == 200
@@ -104,24 +112,61 @@ def test_annotator_only_writes_own_annotations(organization, projects):
     assert client.get(f'/projects/{unassigned.pk}/data/').status_code == 404
 
 
+@pytest.mark.parametrize('role', [OrganizationRole.ANNOTATOR, OrganizationRole.MANAGER])
+def test_project_member_reads_labels_for_assigned_projects_only(organization, projects, role):
+    assigned, unassigned = projects
+    user, _ = add_member(organization, role)
+    ProjectMember.objects.create(user=user, project=assigned)
+    label = Label.objects.create(
+        organization=organization, created_by=organization.created_by, title='Example', value='Example'
+    )
+    visible = LabelLink.objects.create(project=assigned, label=label, from_name='choice')
+    hidden = LabelLink.objects.create(project=unassigned, label=label, from_name='choice')
+
+    client = APIClient()
+    login(client, user)
+    response = client.get('/api/label_links/', {'project': assigned.pk, 'expand': 'label'})
+    assert response.status_code == 200
+    assert [link['id'] for link in response.data['results']] == [visible.pk]
+    assert response.data['results'][0]['label']['title'] == 'Example'
+    assert 'links' not in response.data['results'][0]['label']
+    assert 'projects' not in response.data['results'][0]['label']
+    assert client.get('/api/label_links/').data['count'] == 1
+    assert client.get('/api/label_links/', {'project': unassigned.pk}).data['count'] == 0
+    assert client.get(f'/api/label_links/{hidden.pk}/').status_code == 404
+    assert client.delete(f'/api/label_links/{visible.pk}/').status_code == 403
+    assert client.get('/api/labels/').status_code == 403
+
+
 def test_admin_assigns_and_revokes_project_access(organization, projects):
     assigned, unassigned = projects
     user, member = add_member(organization, OrganizationRole.ANNOTATOR)
     client = APIClient()
     url = reverse('organizations:project-access')
+    memberships_url = f'/api/organizations/{organization.pk}/memberships'
 
     login(client, user)
     assert client.get(url).status_code == 403
+    assert client.get(memberships_url).status_code == 403
     assert client.post(url, {'member': member.pk, 'role': 'admin', 'projects': [assigned.pk]}).status_code == 403
 
     login(client, organization.created_by)
-    assert client.get(url, {'member': member.pk}).status_code == 200
+    page = client.get(url)
+    assert page.status_code == 200
+    assert page.context['selected_member'].pk == member.pk
+    assert b'Project access' in page.content
+    assert b'(id=' not in page.content
     response = client.post(url, {'member': member.pk, 'role': 'manager', 'projects': [assigned.pk]})
     assert response.status_code == 302
     member.refresh_from_db()
     assert member.role == OrganizationRole.MANAGER
+    members_response = client.get(memberships_url)
+    assert members_response.status_code == 200
+    roles = {row['user']['id']: row['role_label'] for row in members_response.data['results']}
+    assert roles == {organization.created_by_id: 'Administrator', user.pk: 'Project Manager'}
 
     login(client, user)
+    assert client.get(memberships_url).status_code == 403
     assert client.get(f'/api/projects/{assigned.pk}/').status_code == 200
     assert client.get(f'/api/projects/{unassigned.pk}/').status_code == 404
 

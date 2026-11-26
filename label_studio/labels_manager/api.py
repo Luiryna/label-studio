@@ -15,6 +15,7 @@ from labels_manager.serializers import (
     LabelLinkSerializer,
     LabelSerializer,
 )
+from projects.models import Project
 from rest_framework import views, viewsets
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
@@ -207,15 +208,18 @@ class LabelLinkAPI(viewsets.ModelViewSet):
     pagination_class = PageNumberPagination
     serializer_class = LabelLinkSerializer
     permission_required = ViewClassPermission(
-        GET=all_permissions.labels_view,
+        GET=all_permissions.projects_view,
         POST=all_permissions.labels_create,
         PATCH=all_permissions.labels_change,
         DELETE=all_permissions.labels_delete,
     )
 
     def get_queryset(self):
+        user = self.request.user
         return (
-            LabelLink.objects.filter(label__organization=self.request.user.active_organization)
+            LabelLink.objects.filter(
+                label__organization_id=user.active_organization_id, project__in=Project.objects.for_user(user)
+            )
             .annotate(
                 annotations_count=Count(
                     'project__tasks__annotations',

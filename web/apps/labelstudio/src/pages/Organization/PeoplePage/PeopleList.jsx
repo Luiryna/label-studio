@@ -15,6 +15,7 @@ export const PeopleList = ({ onSelect, selectedUser, defaultSelected }) => {
   const [currentPage] = usePage("page", 1);
   const [currentPageSize] = usePageSize("page_size", 30);
   const [totalItems, setTotalItems] = useState(0);
+  const hasRoleColumn = usersList?.some(({ role_label }) => role_label);
 
   const fetchUsers = useCallback(async (page, pageSize) => {
     const response = await api.callApi("memberships", {
@@ -65,10 +66,13 @@ export const PeopleList = ({ onSelect, selectedUser, defaultSelected }) => {
                 <div className={cn("people-list").elem("column").mix("avatar").toClassName()} />
                 <div className={cn("people-list").elem("column").mix("email").toClassName()}>Email</div>
                 <div className={cn("people-list").elem("column").mix("name").toClassName()}>Name</div>
+                {hasRoleColumn && (
+                  <div className={cn("people-list").elem("column").mix("role").toClassName()}>Role</div>
+                )}
                 <div className={cn("people-list").elem("column").mix("last-activity").toClassName()}>Last Activity</div>
               </div>
               <div className={cn("people-list").elem("body").toClassName()}>
-                {usersList.map(({ user }) => {
+                {usersList.map(({ user, role_label }) => {
                   const active = user.id === selectedUser?.id;
 
                   return (
@@ -86,6 +90,11 @@ export const PeopleList = ({ onSelect, selectedUser, defaultSelected }) => {
                       <div className={cn("people-list").elem("field").mix("name").toClassName()}>
                         {user.first_name} {user.last_name}
                       </div>
+                      {hasRoleColumn && (
+                        <div className={cn("people-list").elem("field").mix("role").toClassName()}>
+                          {role_label ?? "—"}
+                        </div>
+                      )}
                       <div className={cn("people-list").elem("field").mix("last-activity").toClassName()}>
                         {formatDistance(new Date(user.last_activity), new Date(), { addSuffix: true })}
                       </div>

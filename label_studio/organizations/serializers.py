@@ -5,6 +5,7 @@ from typing import TypedDict
 from drf_dynamic_fields import DynamicFieldsMixin
 from drf_spectacular.utils import extend_schema_serializer
 from organizations.models import Organization, OrganizationMember
+from organizations.roles import OrganizationRole
 from projects.models import Project
 from rest_framework import serializers
 from tasks.models import Annotation
@@ -70,12 +71,28 @@ class UserOrganizationMemberListSerializer(UserSerializer):
 
 class OrganizationMemberListSerializer(DynamicFieldsMixin, serializers.ModelSerializer):
     user = UserOrganizationMemberListSerializer()
+    role_label = serializers.SerializerMethodField()
     created_projects = serializers.SerializerMethodField(read_only=True)
     contributed_to_projects = serializers.SerializerMethodField(read_only=True)
 
     class Meta:
         model = OrganizationMember
-        fields = ['id', 'organization', 'user', 'created_projects', 'contributed_to_projects']
+        fields = ['id', 'organization', 'user', 'role_label', 'created_projects', 'contributed_to_projects']
+
+    def get_role_label(self, member) -> str | None:
+        request = self.context.get('request')
+        if request is None or member.deleted_at:
+            return None
+        user = request.user
+        if (
+            not user.is_authenticated
+            or user.project_access_role != OrganizationRole.ADMIN
+            or user.active_organization_id != member.organization_id
+        ):
+            return None
+        if member.user_id == user.active_organization.created_by_id:
+            return OrganizationRole.ADMIN.label
+        return member.get_role_display()
 
     def get_created_projects(self, member) -> list[ProjectInfo] | None:
         if not self.context.get('contributed_to_projects', False):

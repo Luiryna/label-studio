@@ -1,0 +1,365 @@
+@font-face {
+	font-family: Hellix;
+	src: url("../fonts/Hellix-Regular.woff") format("woff");
+	font-weight: 400;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: Hellix;
+	src: url("../fonts/Hellix-SemiBold.woff") format("woff");
+	font-weight: 600 800;
+	font-display: swap;
+}
+
+:root {
+	--page: #f7f7fa;
+	--paper: #fff;
+	--text: #222433;
+	--muted: #5e6173;
+	--border: #dedfe8;
+	--accent: #4d56a4;
+	--accent-hover: #41498e;
+	--selection: #f0f1ff;
+	--selection-border: #a8aee5;
+}
+
+* {
+	box-sizing: border-box;
+}
+
+body {
+	margin: 0;
+	background: var(--page);
+	color: var(--text);
+	font:
+		16px / 1.5 Hellix,
+		system-ui,
+		sans-serif;
+}
+
+a {
+	color: var(--accent);
+}
+a:focus-visible,
+button:focus-visible,
+label:has(input:focus-visible) {
+	outline: 2px solid var(--accent);
+	outline-offset: 3px;
+}
+
+.app-bar {
+	display: flex;
+	min-height: 56px;
+	align-items: center;
+	background: var(--paper);
+	border-bottom: 1px solid var(--border);
+}
+
+.brand,
+.app-bar nav {
+	display: flex;
+	align-items: center;
+}
+.brand {
+	padding: 10px 22px;
+	border-right: 1px solid var(--border);
+}
+.brand img {
+	display: block;
+	object-fit: contain;
+}
+.app-bar nav {
+	gap: 10px;
+	padding: 10px 20px;
+	color: var(--muted);
+	font-size: 14px;
+}
+.app-bar nav a {
+	color: inherit;
+	text-decoration: none;
+}
+.app-bar nav a:hover {
+	text-decoration: underline;
+}
+.app-bar nav [aria-current] {
+	color: var(--text);
+}
+
+.workspace {
+	width: min(1120px, 100%);
+	margin: 0 auto;
+	padding: 36px 24px 48px;
+}
+.page-heading {
+	margin-bottom: 24px;
+}
+h1,
+h2,
+p {
+	margin: 0;
+}
+h1 {
+	font-size: clamp(25px, 4vw, 32px);
+	line-height: 1.2;
+	letter-spacing: -0.025em;
+}
+h2 {
+	font-size: 18px;
+	line-height: 1.3;
+}
+.page-heading p {
+	margin-top: 8px;
+	color: var(--muted);
+}
+.access-layout {
+	display: grid;
+	grid-template-columns: minmax(220px, 275px) minmax(0, 1fr);
+	align-items: start;
+	gap: 20px;
+}
+
+.card {
+	border: 1px solid var(--border);
+	background: var(--paper);
+	border-radius: 12px;
+	box-shadow: 0 2px 5px #22243308;
+}
+
+.member-panel {
+	padding: 16px 12px 12px;
+}
+.member-panel h2 {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 2px 8px 14px;
+}
+.count {
+	padding: 2px 7px;
+	color: var(--muted);
+	background: var(--page);
+	border-radius: 12px;
+	font-size: 12px;
+}
+.member-list {
+	display: grid;
+	gap: 4px;
+	max-height: min(60vh, 560px);
+	overflow: auto;
+	padding: 2px;
+}
+.member-row {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	color: var(--text);
+	text-decoration: none;
+	padding: 9px;
+	border: 1px solid transparent;
+	border-radius: 8px;
+}
+.member-row:hover {
+	background: var(--page);
+}
+.member-row[aria-current] {
+	background: var(--selection);
+	border-color: var(--selection-border);
+}
+.member-row:focus-visible {
+	outline-offset: -2px;
+}
+.avatar {
+	display: grid;
+	place-items: center;
+	flex: 0 0 32px;
+	height: 32px;
+	border-radius: 50%;
+	background: #e6e8fd;
+	color: #41498e;
+	font-size: 12px;
+	font-weight: 700;
+}
+.member-text {
+	display: grid;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.member-text > span,
+.member-text p {
+	color: var(--muted);
+	font-size: 13px;
+}
+
+.access-card {
+	padding: 22px 24px;
+	min-width: 0;
+}
+.selected-header {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding-bottom: 16px;
+	border-bottom: 1px solid var(--border);
+}
+.selected-avatar {
+	flex-basis: 40px;
+	height: 40px;
+	font-size: 14px;
+}
+.selected-header h2 {
+	font-size: 20px;
+}
+.notice {
+	margin-top: 16px;
+	padding: 9px 12px;
+	border-radius: 8px;
+	background: #eaf7ee;
+	color: #21653a;
+}
+.errorlist {
+	color: #a6242e;
+}
+.access-section {
+	min-inline-size: 0;
+	margin: 20px 0 0;
+	padding: 0;
+	border: 0;
+}
+.access-section legend {
+	padding: 0;
+	font-size: 17px;
+	font-weight: 600;
+}
+.section-help {
+	color: var(--muted);
+	font-size: 14px;
+	margin-top: 2px;
+}
+.role-options {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 8px;
+	margin-top: 9px;
+}
+.role-option,
+.project-option {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+	padding: 10px;
+	color: var(--text);
+	cursor: pointer;
+}
+.role-option {
+	border: 1px solid var(--border);
+	border-radius: 8px;
+	font-size: 14px;
+}
+.role-option strong,
+.role-option small {
+	display: block;
+}
+.role-option small {
+	color: var(--muted);
+	font-size: 13px;
+	line-height: 1.4;
+	margin-top: 3px;
+}
+.role-option:hover,
+.project-option:hover {
+	background: var(--page);
+}
+.role-option:has(input:checked) {
+	background: var(--selection);
+	border-color: var(--selection-border);
+}
+input[type="radio"],
+input[type="checkbox"] {
+	flex: 0 0 16px;
+	width: 16px;
+	height: 16px;
+	margin: 3px 0 0;
+	accent-color: var(--accent);
+}
+
+.project-list {
+	border: 1px solid var(--border);
+	border-radius: 8px;
+	margin-top: 8px;
+	max-height: 216px;
+	overflow: auto;
+}
+.project-option {
+	padding: 10px 12px;
+	overflow-wrap: anywhere;
+}
+.project-option + .project-option {
+	border-top: 1px solid var(--border);
+}
+.project-option:focus-within {
+	outline-offset: -3px;
+}
+.empty-projects {
+	padding: 12px;
+	color: var(--muted);
+}
+.form-actions {
+	display: flex;
+	justify-content: flex-end;
+	margin-top: 20px;
+	padding-top: 16px;
+	border-top: 1px solid var(--border);
+}
+button {
+	padding: 9px 16px;
+	border: 1px solid var(--accent);
+	border-radius: 7px;
+	background: var(--accent);
+	color: #fff;
+	cursor: pointer;
+	font: inherit;
+	font-weight: 600;
+}
+button:hover {
+	background: var(--accent-hover);
+}
+.empty-members {
+	padding: 22px;
+}
+.empty-members p {
+	color: var(--muted);
+	margin: 6px 0 12px;
+}
+
+@media (max-width: 760px) {
+	.workspace {
+		padding: 24px 16px 32px;
+	}
+	.access-layout {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 14px;
+	}
+	.member-list {
+		max-height: 178px;
+	}
+}
+
+@media (max-width: 480px) {
+	.brand {
+		padding: 9px 12px;
+	}
+	.brand img {
+		width: 94px;
+	}
+	.app-bar nav {
+		gap: 6px;
+		padding-inline: 10px;
+	}
+	.access-card {
+		padding: 16px;
+	}
+	.role-options {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}

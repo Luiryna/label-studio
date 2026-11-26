@@ -1,10 +1,11 @@
-import { Button, ModalWindow } from "@humansignal/ui";
+import { Button, buttonVariant, ModalWindow } from "@humansignal/ui";
 import { useCallback, useMemo, useState } from "react";
 import { useUpdatePageTitle } from "@humansignal/core";
 import { HeidiTips } from "../../../components/HeidiTips/HeidiTips";
 import { Space } from "../../../components/Space/Space";
 import { cn } from "../../../utils/bem";
 import { FF_AUTH_TOKENS, FF_LSDV_E_297, isFF } from "../../../utils/feature-flags";
+import { absoluteURL } from "../../../utils/helpers";
 import "./PeopleInvitation.prefix.css";
 import { PeopleList } from "./PeopleList";
 import "./PeoplePage.prefix.css";
@@ -47,9 +48,13 @@ export const PeoplePage = () => {
           <Space />
 
           <Space>
-            <Button look="outlined" href={window.APP_SETTINGS.hostname + "/people/project-access/"}>
-              Project access
-            </Button>
+            <a
+              className={buttonVariant({ look: "outlined" })}
+              href={absoluteURL("/people/project-access/")}
+              data-external
+            >
+              <span className="px-tight">Project access</span>
+            </a>
             {isFF(FF_AUTH_TOKENS) && (
               <Button look="outlined" onClick={showApiTokenSettingsModal} aria-label="Show API token settings">
                 API Tokens Settings

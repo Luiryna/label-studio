@@ -308,7 +308,7 @@ class AnnotationStubSerializer(FlexFieldsModelSerializer):
     - created_ago: for display in annotation list (relative time string)
     - created_at: for TimeAgo component (actual timestamp)
     - updated_at: for Updated-at sorting in the annotations list
-    - completed_by: user id for avatar lookup
+    - completed_by: author id, with optional display details
     - ground_truth: for showing star indicator
     - was_cancelled: for skip queue / cancel-skip button display
     - is_stub: signals frontend to fetch full data on selection
@@ -359,6 +359,7 @@ class AnnotationStubSerializer(FlexFieldsModelSerializer):
             'was_cancelled',
             'is_stub',
         ]
+        expandable_fields = {'completed_by': (CompletedByDMSerializer,)}
 
 
 class TaskSimpleSerializer(ImmutableOnUpdateMixin, FlexFieldsModelSerializer):
@@ -1236,7 +1237,9 @@ class NextTaskSerializer(TaskWithAnnotationsAndPredictionsAndDraftsSerializer):
                 else:
                     annotations = annotations.filter(completed_by=user)
                 annotations = apply_annotation_ordering(annotations, self.context.get('annotations_ordering'))
-                return AnnotationStubSerializer(annotations, many=True, read_only=True, context=self.context).data
+                return AnnotationStubSerializer(
+                    annotations, many=True, read_only=True, context=self.context, expand=['completed_by']
+                ).data
             else:
                 annotations = super().get_annotations(task)
                 for annotation in annotations:

@@ -1,4 +1,4 @@
-from core.permissions import ViewClassPermission, has_project_role_permission
+from core.permissions import has_project_role_permission
 from organizations.roles import OrganizationRole
 from rest_framework.permissions import SAFE_METHODS, BasePermission
 
@@ -12,9 +12,9 @@ class HasObjectPermission(BasePermission):
         get_required = getattr(view, 'get_permission_required', None)
         required = get_required() if get_required else getattr(view, 'permission_required', None)
         method = 'GET' if request.method == 'HEAD' else request.method
-        if isinstance(required, ViewClassPermission):
+        if not isinstance(required, str):
             required = getattr(required, method, None)
-        return has_project_role_permission(request.user, required)
+        return isinstance(required, str) and has_project_role_permission(request.user, required)
 
     def has_object_permission(self, request, view, obj):
         return obj.has_permission(request.user)

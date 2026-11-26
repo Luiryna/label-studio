@@ -11,11 +11,14 @@ from organizations.roles import OrganizationRole
 from projects.models import Project, ProjectMember
 
 
+class ProjectChoiceField(forms.ModelMultipleChoiceField):
+    def label_from_instance(self, project):
+        return project.title
+
+
 class ProjectAccessForm(forms.Form):
-    role = forms.ChoiceField(choices=OrganizationRole.choices)
-    projects = forms.ModelMultipleChoiceField(
-        queryset=Project.objects.none(), required=False, widget=forms.CheckboxSelectMultiple
-    )
+    role = forms.ChoiceField(choices=OrganizationRole.choices, widget=forms.RadioSelect)
+    projects = ProjectChoiceField(queryset=Project.objects.none(), required=False, widget=forms.CheckboxSelectMultiple)
 
     def __init__(self, member, *args, **kwargs):
         super().__init__(*args, label_suffix='', **kwargs)
@@ -45,6 +48,8 @@ def project_access(request):
         .order_by('user__email', 'pk')
     )
     member_id = request.POST.get('member', '') if request.method == 'POST' else request.GET.get('member', '')
+    if request.method == 'GET' and not member_id:
+        member_id = str(members.values_list('pk', flat=True).first() or '')
     form = None
     member = None
     if member_id:

@@ -1,51 +1,111 @@
+{% load static %}
 <!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Project access | Label Studio</title>
-  <style>
-    body { margin: 0; padding: 1.5rem; background: #f5f6f8; color: #20232a; font: 1rem/1.5 system-ui, sans-serif; }
-    main { max-width: 42rem; margin: 2rem auto; padding: 1.5rem; background: #fff; border: 1px solid #dcdfe5; border-radius: .75rem; }
-    h1 { margin: .75rem 0 1.25rem; font-size: 1.6rem; }
-    form { margin: 1rem 0; }
-    label { display: block; margin-bottom: .25rem; font-weight: 600; }
-    select, button { max-width: 100%; padding: .5rem .75rem; font: inherit; }
-    fieldset { margin: 1rem 0; border: 1px solid #dcdfe5; border-radius: .375rem; }
-    legend { font-weight: 600; }
-    #id_projects { max-height: 14rem; overflow: auto; }
-    #id_projects label { font-weight: normal; }
-    button { margin-top: .5rem; cursor: pointer; }
-    a { color: #214ec5; }
-    .errorlist { color: #a81717; }
-  </style>
+  <link rel="icon" href="{% static 'images/favicon.ico' %}">
+  <link rel="stylesheet" href="{% static 'organizations/project_access.css' %}">
 </head>
 <body>
-  <main>
-    <a href="{% url 'organizations:organization-index' %}">People</a>
-    <h1>Project access</h1>
+  <header class="app-bar">
+    <a class="brand" href="{% url 'projects:project-index' %}">
+      <img src="{% static 'images/label_studio_logo.svg' %}" alt="Label Studio" width="122" height="31">
+    </a>
+    <nav aria-label="Breadcrumb">
+      <a href="{% url 'organizations:organization-simple' %}">Organization</a>
+      <span aria-hidden="true">/</span>
+      <span aria-current="page">Project access</span>
+    </nav>
+  </header>
+
+  <main class="workspace">
+    <header class="page-heading">
+      <h1>Project access</h1>
+      <p>Assign roles and choose which projects members can open.</p>
+    </header>
+
     {% if members %}
-      <form method="get">
-        <label for="member">Member</label>
-        <select id="member" name="member" required>
-          <option value="">Select a member</option>
-          {% for member in members %}
-            <option value="{{ member.pk }}"{% if member.pk == selected_member.pk %} selected{% endif %}>{{ member.user.email }}</option>
-          {% endfor %}
-        </select>
-        <button type="submit">Edit access</button>
-      </form>
+      <div class="access-layout">
+        <aside class="card member-panel" aria-labelledby="members-heading">
+          <h2 id="members-heading">Members <span class="count">{{ members|length }}</span></h2>
+          <nav class="member-list" aria-label="Select a member">
+            {% for member in members %}
+              <a class="member-row" href="?member={{ member.pk }}"{% if member.pk == selected_member.pk %} aria-current="true"{% endif %}>
+                <span class="avatar" aria-hidden="true">{{ member.user.get_initials }}</span>
+                <span class="member-text">
+                  <strong>{{ member.user.get_full_name|default:member.user.email }}</strong>
+                  <span>{{ member.get_role_display }}</span>
+                </span>
+              </a>
+            {% endfor %}
+          </nav>
+        </aside>
+
+        {% if form %}
+          <section class="card access-card" aria-labelledby="selected-heading">
+            <header class="selected-header">
+              <span class="avatar selected-avatar" aria-hidden="true">{{ selected_member.user.get_initials }}</span>
+              <div class="member-text">
+                {% with name=selected_member.user.get_full_name %}
+                  <h2 id="selected-heading">{{ name|default:selected_member.user.email }}</h2>
+                  {% if name %}<p>{{ selected_member.user.email }}</p>{% endif %}
+                {% endwith %}
+              </div>
+            </header>
+
+            {% if saved %}<p class="notice" role="status">Project access saved.</p>{% endif %}
+            <form method="post">
+              {% csrf_token %}
+              <input type="hidden" name="member" value="{{ selected_member.pk }}">
+              {{ form.non_field_errors }}
+              <fieldset class="access-section">
+                <legend>Role</legend>
+                {{ form.role.errors }}
+                <div class="role-options">
+                  {% for option in form.role %}
+                    <label class="role-option">
+                      {{ option.tag }}
+                      <span>
+                        <strong>{{ option.choice_label }}</strong>
+                        <small>
+                          {% if option.data.value == 'admin' %}Manages members and all projects.
+                          {% elif option.data.value == 'manager' %}Edits assigned projects and their annotations.
+                          {% else %}Labels tasks in assigned projects.{% endif %}
+                        </small>
+                      </span>
+                    </label>
+                  {% endfor %}
+                </div>
+              </fieldset>
+
+              <fieldset class="access-section" aria-describedby="projects-help">
+                <legend>Projects</legend>
+                <p class="section-help" id="projects-help">Project selections apply to managers and annotators.</p>
+                {{ form.projects.errors }}
+                <div class="project-list">
+                  {% for option in form.projects %}
+                    <label class="project-option">{{ option.tag }}<span>{{ option.choice_label }}</span></label>
+                  {% empty %}
+                    <p class="empty-projects">Create a project to assign access.</p>
+                  {% endfor %}
+                </div>
+              </fieldset>
+
+              <footer class="form-actions">
+                <button type="submit">Save access</button>
+              </footer>
+            </form>
+          </section>
+        {% endif %}
+      </div>
     {% else %}
-      <p>Invite a member from People to assign their project access.</p>
-    {% endif %}
-    {% if form %}
-      {% if saved %}<p role="status">Project access saved.</p>{% endif %}
-      <form method="post">
-        {% csrf_token %}
-        <input type="hidden" name="member" value="{{ selected_member.pk }}">
-        {{ form.as_div }}
-        <button type="submit">Save access</button>
-      </form>
+      <section class="card empty-members">
+        <h2>No members to assign</h2>
+        <p>Invite a member to start assigning projects.</p>
+        <a href="{% url 'organizations:organization-simple' %}">Open People</a>
+      </section>
     {% endif %}
   </main>
 </body>
