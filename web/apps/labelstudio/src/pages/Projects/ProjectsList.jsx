@@ -1,6 +1,6 @@
 import chr from "chroma-js";
 import { format } from "date-fns";
-import { useMemo } from "react";
+import { useMemo, useRef, useState } from "react";
 import { NavLink } from "react-router-dom";
 import { CheckIcon, DotsThreeIcon, IconSparks, MinusIcon } from "@humansignal/icons";
 import { Avatar, Button, Dropdown, Tooltip } from "@humansignal/ui";
@@ -8,17 +8,30 @@ import { Menu, Pagination } from "../../components";
 import { cn } from "../../utils/bem";
 import { absoluteURL } from "../../utils/helpers";
 import { ProjectStateChip } from "@humansignal/app-common";
+import { ProjectMembersModal } from "./ProjectMembersModal";
 
 const DEFAULT_CARD_COLORS = ["#FFFFFF", "#FDFDFC"];
 
 export const ProjectsList = ({ projects, currentPage, totalItems, loadNextPage, pageSize }) => {
+  const [accessProject, setAccessProject] = useState(null);
+
   return (
     <>
       <div className={cn("projects-page").elem("list").toClassName()}>
         {projects.map((project) => (
-          <ProjectCard key={project.id} project={project} />
+          <ProjectCard key={project.id} project={project} onManageAccess={setAccessProject} />
         ))}
       </div>
+      {accessProject && (
+        <ProjectMembersModal
+          project={accessProject.project}
+          onClose={() => setAccessProject(null)}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            accessProject.trigger?.focus();
+          }}
+        />
+      )}
       <div className={cn("projects-page").elem("pages").toClassName()}>
         <Pagination
           name="projects-list"
@@ -56,7 +69,9 @@ export const EmptyProjectsList = ({ openModal }) => {
   );
 };
 
-const ProjectCard = ({ project }) => {
+const ProjectCard = ({ project, onManageAccess }) => {
+  const optionsButton = useRef(null);
+  const role = window.APP_SETTINGS?.user?.projectAccessRole;
   const color = useMemo(() => {
     return DEFAULT_CARD_COLORS.includes(project.color) ? null : project.color;
   }, [project]);
@@ -103,14 +118,17 @@ const ProjectCard = ({ project }) => {
               <Dropdown.Trigger
                 content={
                   <Menu contextual>
-                    {window.APP_SETTINGS?.user?.projectAccessRole !== "annotator" && (
-                      <Menu.Item href={`/projects/${project.id}/settings`}>Settings</Menu.Item>
+                    {role !== "annotator" && <Menu.Item href={`/projects/${project.id}/settings`}>Settings</Menu.Item>}
+                    {role === "admin" && (
+                      <Menu.Item asButton onClick={() => onManageAccess({ project, trigger: optionsButton.current })}>
+                        Manage access
+                      </Menu.Item>
                     )}
                     <Menu.Item href={`/projects/${project.id}/data?labeling=1`}>Label</Menu.Item>
                   </Menu>
                 }
               >
-                <Button size="smaller" look="ghost" aria-label="Project options">
+                <Button ref={optionsButton} size="smaller" look="ghost" aria-label="Project options">
                   <DotsThreeIcon />
                 </Button>
               </Dropdown.Trigger>

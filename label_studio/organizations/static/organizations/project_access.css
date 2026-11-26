@@ -287,14 +287,14 @@ input[type="checkbox"] {
 	border: 1px solid var(--border);
 	border-radius: 8px;
 	margin-top: 8px;
-	max-height: 216px;
+	max-height: 264px;
 	overflow: auto;
 }
 .project-option {
 	padding: 10px 12px;
 	overflow-wrap: anywhere;
 }
-.project-option + .project-option {
+.project-option:not([hidden]) ~ .project-option:not([hidden]) {
 	border-top: 1px solid var(--border);
 }
 .project-option:focus-within {
@@ -303,6 +303,78 @@ input[type="checkbox"] {
 .empty-projects {
 	padding: 12px;
 	color: var(--muted);
+}
+[data-project-picker] [hidden] {
+	display: none;
+}
+.selection-count {
+	margin-left: 4px;
+	padding: 2px 8px;
+	border-radius: 12px;
+	background: var(--selection);
+	color: var(--accent);
+	font-size: 13px;
+}
+.picker-toolbar {
+	margin-top: 12px;
+}
+.project-search {
+	width: 100%;
+	min-height: 40px;
+	padding: 8px 12px;
+	border: 1px solid var(--border);
+	border-radius: 8px;
+	background: var(--paper);
+	color: var(--text);
+	font: inherit;
+}
+.project-search:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+.picker-controls,
+.picker-footer,
+.picker-filters,
+.picker-pagination {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+}
+.picker-controls,
+.picker-footer {
+	justify-content: space-between;
+	margin-top: 8px;
+}
+.picker-button {
+	min-height: 34px;
+	padding: 5px 10px;
+	border: 1px solid var(--border);
+	background: var(--paper);
+	color: var(--text);
+	font-size: 14px;
+}
+.picker-button:hover:not(:disabled),
+.picker-button[aria-pressed="true"] {
+	border-color: var(--selection-border);
+	background: var(--selection);
+	color: var(--accent);
+}
+.picker-button:disabled {
+	background: var(--paper);
+	opacity: 0.55;
+	cursor: default;
+}
+.picker-footer,
+.picker-empty {
+	color: var(--muted);
+	font-size: 14px;
+}
+.picker-empty {
+	margin-top: 8px;
+	padding: 12px;
+	border: 1px solid var(--border);
+	border-radius: 8px;
 }
 .form-actions {
 	display: flex;

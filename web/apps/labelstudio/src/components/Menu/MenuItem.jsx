@@ -13,6 +13,7 @@ export const MenuItem = ({
   forceReload = false,
   active = false,
   isDangerous = false,
+  asButton = false,
   onClick,
   ...rest
 }) => {
@@ -64,6 +65,10 @@ export const MenuItem = ({
         <a href={absoluteURL(finalHref)} {...linkAttributes}>
           {linkContent}
         </a>
+      ) : asButton ? (
+        <button type="button" {...linkAttributes}>
+          {linkContent}
+        </button>
       ) : (
         <span {...linkAttributes}>{linkContent}</span>
       )}

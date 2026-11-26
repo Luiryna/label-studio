@@ -19,6 +19,8 @@ export const API_CONFIG = {
     // Project
     projects: "/projects",
     project: "/projects/:pk",
+    projectAccessMembers: "/projects/:pk/access/",
+    saveProjectAccessMembers: "PUT:/projects/:pk/access/",
     updateProject: "PATCH:/projects/:pk",
     createProject: "POST:/projects",
     deleteProject: "DELETE:/projects/:pk",

@@ -1,5 +1,6 @@
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 from labels_manager.models import Label, LabelLink
 from organizations.models import OrganizationMember
 from organizations.roles import OrganizationRole
@@ -174,3 +175,67 @@ def test_admin_assigns_and_revokes_project_access(organization, projects):
     assert client.post(url, {'member': member.pk, 'role': 'manager'}).status_code == 302
     login(client, user)
     assert client.get(f'/api/projects/{assigned.pk}/').status_code == 404
+
+
+def test_organization_project_picker_submits_one_field_across_pages(organization, projects):
+    user, member = add_member(organization, OrganizationRole.MANAGER)
+    other_project = ProjectFactory()
+    client = APIClient()
+    login(client, organization.created_by)
+    url = reverse('organizations:project-access')
+    role = {'member': member.pk, 'role': 'manager'}
+
+    response = client.post(url, {**role, 'projects_selection': ','.join(str(project.pk) for project in projects)})
+    assert response.status_code == 302
+    assigned = ProjectMember.objects.filter(user=user, enabled=True)
+    assert set(assigned.values_list('project_id', flat=True)) == {project.pk for project in projects}
+
+    response = client.post(url, {**role, 'projects_selection': f'{projects[0].pk},{other_project.pk}'})
+    assert response.status_code == 200
+    assert 'projects' in response.context['form'].errors
+    assert assigned.count() == 2
+
+    assert client.post(url, {**role, 'projects_selection': ''}).status_code == 302
+    assert not assigned.exists()
+
+
+def test_admin_manages_members_of_one_project(organization, projects):
+    project, other_project = projects
+    manager, _ = add_member(organization, OrganizationRole.MANAGER)
+    annotator, _ = add_member(organization, OrganizationRole.ANNOTATOR)
+    admin, _ = add_member(organization, OrganizationRole.ADMIN)
+    deleted, deleted_member = add_member(organization, OrganizationRole.ANNOTATOR)
+    deleted_member.deleted_at = timezone.now()
+    deleted_member.save(update_fields=['deleted_at'])
+    outsider, _ = add_member(OrganizationFactory(), OrganizationRole.MANAGER)
+    outsider_project = ProjectFactory(organization=outsider.active_organization)
+    ProjectMember.objects.create(user=manager, project=project)
+    ProjectMember.objects.create(user=annotator, project=project, enabled=False)
+    ProjectMember.objects.create(user=manager, project=other_project)
+
+    client = APIClient()
+    url = reverse('projects:api:project-access-members', kwargs={'pk': project.pk})
+    for user in (manager, annotator):
+        login(client, user)
+        assert client.get(url).status_code == 403
+        assert client.put(url, {'user_ids': []}, format='json').status_code == 403
+
+    login(client, organization.created_by)
+    assert (
+        client.get(reverse('projects:api:project-access-members', kwargs={'pk': outsider_project.pk})).status_code
+        == 404
+    )
+    assert {row['id']: (row['role_label'], row['assigned']) for row in client.get(url).data['members']} == {
+        manager.pk: ('Project Manager', True),
+        annotator.pk: ('Annotator', False),
+    }
+    for user in (admin, deleted, outsider):
+        assert client.put(url, {'user_ids': [user.pk]}, format='json').status_code == 400
+    assert ProjectMember.objects.get(user=manager, project=project).enabled
+
+    assert client.put(url, {'user_ids': [annotator.pk]}, format='json').status_code == 204
+    assert not ProjectMember.objects.get(user=manager, project=project).enabled
+    assert ProjectMember.objects.get(user=manager, project=other_project).enabled
+    assert ProjectMember.objects.get(user=annotator, project=project).enabled
+    assert client.put(url, {'user_ids': []}, format='json').status_code == 204
+    assert not project.members.filter(enabled=True).exists()

@@ -7,6 +7,7 @@
   <title>Project access | Label Studio</title>
   <link rel="icon" href="{% static 'images/favicon.ico' %}">
   <link rel="stylesheet" href="{% static 'organizations/project_access.css' %}">
+  <script src="{% static 'organizations/project_access.js' %}" defer></script>
 </head>
 <body>
   <header class="app-bar">
@@ -80,16 +81,35 @@
                 </div>
               </fieldset>
 
-              <fieldset class="access-section" aria-describedby="projects-help">
-                <legend>Projects</legend>
+              <fieldset class="access-section" aria-describedby="projects-help" data-project-picker>
+                <legend>Projects <span class="selection-count" data-selection-count aria-live="polite" hidden></span></legend>
                 <p class="section-help" id="projects-help">Project selections apply to managers and annotators.</p>
                 {{ form.projects.errors }}
-                <div class="project-list">
+                <div class="picker-toolbar" data-picker-toolbar hidden>
+                  <input class="project-search" type="search" placeholder="Search by project name" aria-label="Search by project name" data-project-search>
+                  <div class="picker-controls">
+                    <div class="picker-filters" role="group" aria-label="Filter projects">
+                      <button type="button" class="picker-button" data-project-filter="all" aria-pressed="true">All projects</button>
+                      <button type="button" class="picker-button" data-project-filter="selected" aria-pressed="false">Selected</button>
+                      <button type="button" class="picker-button" data-project-filter="unselected" aria-pressed="false">Unselected</button>
+                    </div>
+                    <button type="button" class="picker-button" data-select-page>Select this page</button>
+                  </div>
+                </div>
+                <div class="project-list" data-project-list>
                   {% for option in form.projects %}
-                    <label class="project-option">{{ option.tag }}<span>{{ option.choice_label }}</span></label>
+                    <label class="project-option" data-project-option>{{ option.tag }}<span>{{ option.choice_label }}</span></label>
                   {% empty %}
                     <p class="empty-projects">Create a project to assign access.</p>
                   {% endfor %}
+                </div>
+                <p class="picker-empty" data-picker-empty hidden></p>
+                <div class="picker-footer" data-picker-footer hidden>
+                  <span data-picker-range aria-live="polite"></span>
+                  <div class="picker-pagination" role="group" aria-label="Project pages">
+                    <button class="picker-button" type="button" data-prev-page>Previous</button>
+                    <button class="picker-button" type="button" data-next-page>Next</button>
+                  </div>
                 </div>
               </fieldset>
 

@@ -27,6 +27,12 @@
     cursor: pointer;
     transition: all 150ms ease-out;
 
+    &:where(button) {
+      width: 100%;
+      border: 0;
+      background: transparent;
+    }
+
     &-icon {
       margin-right: 10px;
       object-fit: contain;
