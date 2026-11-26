@@ -1,12 +1,18 @@
+import re
+from urllib.parse import urlencode
+
 from core.api_permissions import OrganizationAdminOnly
 from core.middleware import enforce_csrf_checks
 from django import forms
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.core.paginator import Paginator
 from django.db import transaction
+from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_http_methods
+from django.views.decorators.vary import vary_on_headers
 from organizations.models import OrganizationMember
 from organizations.roles import OrganizationRole
 from projects.models import Project, ProjectMember
@@ -61,6 +67,7 @@ class ProjectAccessForm(forms.Form):
 @login_required
 @csrf_protect
 @require_http_methods(['GET', 'POST'])
+@vary_on_headers('X-Project-Access-Members')
 def project_access(request):
     if request.user.project_access_role != OrganizationRole.ADMIN:
         raise PermissionDenied
@@ -71,19 +78,31 @@ def project_access(request):
         .select_related('user')
         .order_by('user__email', 'pk')
     )
-    member_id = request.POST.get('member', '') if request.method == 'POST' else request.GET.get('member', '')
-    if request.method == 'GET' and not member_id:
-        member_id = str(members.values_list('pk', flat=True).first() or '')
+    search = request.GET.get('member_q', '')[:120].strip()
+    filtered_members = members
+    for term in search.split():
+        pattern = re.escape(term)
+        filtered_members = filtered_members.filter(
+            Q(user__first_name__iregex=pattern)
+            | Q(user__last_name__iregex=pattern)
+            | Q(user__email__iregex=pattern)
+            | Q(user__username__iregex=pattern)
+        )
+    paginator = Paginator(filtered_members, 10)
+    member_page = paginator.get_page(request.GET.get('member_page', 1))
+    member_id = (request.POST if request.method == 'POST' else request.GET).get('member', '')
     form = None
     member = None
+    only_members = request.method == 'GET' and request.headers.get('X-Project-Access-Members') == '1'
     if member_id:
         if not member_id.isascii() or not member_id.isdecimal():
             raise PermissionDenied
         with transaction.atomic():
             member_rows = members.select_for_update(of=('self',)) if request.method == 'POST' else members
             member = get_object_or_404(member_rows, pk=member_id)
-            form = ProjectAccessForm(member, request.POST if request.method == 'POST' else None)
-            if form.is_bound and form.is_valid():
+            if request.method == 'POST':
+                form = ProjectAccessForm(member, request.POST)
+            if form and form.is_valid():
                 member.role = form.cleaned_data['role']
                 member.save(update_fields=['role', 'updated_at'])
                 assignments = ProjectMember.objects.filter(
@@ -91,12 +110,28 @@ def project_access(request):
                 )
                 project_ids = {project.pk for project in form.cleaned_data['projects']}
                 replace_assignments(assignments, 'project_id', project_ids, user_id=member.user_id)
-                return redirect(f'{request.path}?member={member.pk}&saved=1')
+                params = {'member': member.pk, 'saved': 1}
+                if search:
+                    params['member_q'] = search
+                if member_page.number > 1:
+                    params['member_page'] = member_page.number
+                return redirect(f'{request.path}?{urlencode(params)}')
+    elif request.method == 'GET' and not only_members:
+        member = next(iter(member_page), None)
 
+    if member and request.method == 'GET' and not only_members:
+        form = ProjectAccessForm(member)
     return render(
         request,
-        'organizations/project_access.html',
-        {'members': members, 'selected_member': member, 'form': form, 'saved': request.GET.get('saved') == '1'},
+        'organizations/project_access_members.html' if only_members else 'organizations/project_access.html',
+        {
+            'member_page': member_page,
+            'member_page_numbers': paginator.get_elided_page_range(member_page.number, on_each_side=1, on_ends=1),
+            'member_search': search,
+            'selected_member': member,
+            'form': form,
+            'saved': request.GET.get('saved') == '1',
+        },
     )
 
 

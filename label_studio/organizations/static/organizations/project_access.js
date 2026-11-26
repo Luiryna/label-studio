@@ -1,4 +1,98 @@
 (() => {
+	const panel = document.querySelector("[data-member-panel]");
+	if (!panel) return;
+
+	const form = panel.querySelector("[data-member-search]");
+	const search = form.elements.member_q;
+	const count = panel.querySelector("[data-member-count]");
+	const error = panel.querySelector("[data-member-load-error]");
+	let results = panel.querySelector("[data-member-results]");
+	let activeRequest;
+	let searchTimer;
+
+	function searchURL() {
+		const url = new URL(form.action);
+		const params = new FormData(form);
+		const query = search.value.trim();
+		if (params.has("member"))
+			url.searchParams.set("member", params.get("member"));
+		if (query) url.searchParams.set("member_q", query);
+		return url;
+	}
+
+	async function loadMembers(url, pageLink) {
+		clearTimeout(searchTimer);
+		activeRequest?.abort();
+		const request = new AbortController();
+		activeRequest = request;
+		error.hidden = true;
+		results.setAttribute("aria-busy", "true");
+		try {
+			const response = await fetch(url, {
+				headers: { "X-Project-Access-Members": "1" },
+				signal: request.signal,
+			});
+			if (!response.ok) throw new Error("Member search request failed");
+			const html = await response.text();
+			if (request.signal.aborted) return;
+			const next = new DOMParser()
+				.parseFromString(html, "text/html")
+				.querySelector("[data-member-results]");
+			if (!next) throw new Error("Member results missing from the response");
+
+			const restoreFocus = pageLink && document.activeElement === pageLink;
+			results.replaceWith(next);
+			results = next;
+			count.textContent = next.dataset.count;
+			if (restoreFocus) {
+				(next.querySelector('[aria-current="page"]') ?? search).focus({
+					preventScroll: true,
+				});
+			}
+			if (next.dataset.page === "1") url.searchParams.delete("member_page");
+			else url.searchParams.set("member_page", next.dataset.page);
+			if (!url.searchParams.get("member_q"))
+				url.searchParams.delete("member_q");
+			history.replaceState(history.state, "", url);
+		} catch {
+			if (!request.signal.aborted) error.hidden = false;
+		} finally {
+			if (activeRequest === request) {
+				results.removeAttribute("aria-busy");
+				activeRequest = undefined;
+			}
+		}
+	}
+
+	form.addEventListener("submit", (event) => {
+		event.preventDefault();
+		loadMembers(searchURL());
+	});
+	search.addEventListener("input", (event) => {
+		if (event.isComposing) return;
+		activeRequest?.abort();
+		clearTimeout(searchTimer);
+		searchTimer = setTimeout(() => loadMembers(searchURL()), 250);
+	});
+	panel.addEventListener("click", (event) => {
+		const link = event.target.closest("[data-member-pagination] a");
+		if (
+			!link ||
+			event.button !== 0 ||
+			event.metaKey ||
+			event.ctrlKey ||
+			event.shiftKey ||
+			event.altKey
+		)
+			return;
+		event.preventDefault();
+		const url = new URL(link.href);
+		search.value = url.searchParams.get("member_q") ?? "";
+		loadMembers(url, link);
+	});
+})();
+
+(() => {
 	const picker = document.querySelector("[data-project-picker]");
 	if (!picker) return;
 

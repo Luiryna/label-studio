@@ -1,0 +1,42 @@
+<div data-member-results data-count="{{ member_page.paginator.count }}" data-page="{{ member_page.number }}">
+  {% if member_page.object_list %}
+    <nav class="member-list" aria-label="Select a member">
+      {% for member in member_page %}
+        <a class="member-row" href="{% querystring member=member.pk member_q=member_search member_page=member_page.number saved=None %}"{% if member.pk == selected_member.pk %} aria-current="true"{% endif %}>
+          <span class="avatar" aria-hidden="true">{{ member.user.get_initials }}</span>
+          <span class="member-text">
+            {% with name=member.user.get_full_name %}
+              <strong>{{ name|default:member.user.email }}</strong>
+              {% if name %}<span>{{ member.user.email }}</span>{% endif %}
+            {% endwith %}
+            <span>{{ member.get_role_display }}</span>
+          </span>
+        </a>
+      {% endfor %}
+    </nav>
+    <footer class="member-footer">
+      <p class="member-range">{{ member_page.start_index }}–{{ member_page.end_index }} of {{ member_page.paginator.count }}</p>
+      {% if member_page.has_other_pages %}
+        <nav class="member-pages" aria-label="Member pages" data-member-pagination>
+          {% if member_page.has_previous %}
+            <a class="member-page" href="{% querystring member=selected_member.pk member_q=member_search member_page=member_page.previous_page_number saved=None %}" aria-label="Previous members page">‹</a>
+          {% endif %}
+          {% for number in member_page_numbers %}
+            {% if number == member_page.paginator.ELLIPSIS %}
+              <span class="member-ellipsis" aria-hidden="true">{{ number }}</span>
+            {% elif number == member_page.number %}
+              <span class="member-page" aria-current="page" aria-label="Members page {{ number }}" tabindex="-1">{{ number }}</span>
+            {% else %}
+              <a class="member-page" href="{% querystring member=selected_member.pk member_q=member_search member_page=number saved=None %}" aria-label="Members page {{ number }}">{{ number }}</a>
+            {% endif %}
+          {% endfor %}
+          {% if member_page.has_next %}
+            <a class="member-page" href="{% querystring member=selected_member.pk member_q=member_search member_page=member_page.next_page_number saved=None %}" aria-label="Next members page">›</a>
+          {% endif %}
+        </nav>
+      {% endif %}
+    </footer>
+  {% else %}
+    <p class="member-feedback">{% if member_search %}No members match your search.{% else %}No members to assign.{% endif %}</p>
+  {% endif %}
+</div>

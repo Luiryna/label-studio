@@ -1,3 +1,5 @@
+from urllib.parse import parse_qs, urlsplit
+
 import pytest
 from django.urls import reverse
 from django.utils import timezone
@@ -197,6 +199,57 @@ def test_organization_project_picker_submits_one_field_across_pages(organization
 
     assert client.post(url, {**role, 'projects_selection': ''}).status_code == 302
     assert not assigned.exists()
+
+
+def test_member_picker_search_paginates_and_preserves_current_member(organization, projects):
+    user, member = add_member(organization, OrganizationRole.MANAGER)
+    user.email = 'selected@example.test'
+    user.save(update_fields=['email'])
+    matches = []
+    for index in range(11):
+        match, membership = add_member(organization, OrganizationRole.ANNOTATOR)
+        match.email = f'annotator-{index:02}@example.test'
+        match.first_name = 'Анна'
+        match.last_name = 'Коваль'
+        match.save(update_fields=['email', 'first_name', 'last_name'])
+        matches.append(membership.pk)
+    removed, removed_member = add_member(organization, OrganizationRole.ANNOTATOR)
+    removed.email = 'annotator-deleted@example.test'
+    removed.save(update_fields=['email'])
+    removed_member.soft_delete()
+    outsider, _ = add_member(OrganizationFactory(), OrganizationRole.MANAGER)
+    outsider.email = 'annotator-outside@example.test'
+    outsider.save(update_fields=['email'])
+
+    client = APIClient()
+    url = reverse('organizations:project-access')
+    headers = {'X-Project-Access-Members': '1'}
+    login(client, user)
+    assert client.get(url, headers=headers).status_code == 403
+    login(client, organization.created_by)
+
+    page = client.get(url, {'member_q': 'КОВАЛЬ анна', 'member': member.pk})
+    assert [item.pk for item in page.context['member_page']] == matches[:10]
+    assert page.context['member_page'].paginator.count == 11
+    assert page.context['selected_member'].pk == member.pk
+    assert b'Save access' in page.content
+
+    query = {'member_q': 'ANNOTATOR', 'member_page': 2, 'member': member.pk}
+    page_two = client.get(url, query, headers=headers)
+    assert [item.pk for item in page_two.context['member_page']] == matches[10:]
+    assert page_two.context['member_page'].paginator.count == 11
+    assert b'Save access' not in page_two.content
+    assert 'X-Project-Access-Members' in page_two['Vary']
+    assert b'No members match your search.' in client.get(url, {'member_q': '[.*]'}, headers=headers).content
+
+    response = client.post(f'{url}?member_q=ANNOTATOR&member_page=2', {'member': member.pk, 'role': 'manager'})
+    assert response.status_code == 302
+    assert parse_qs(urlsplit(response.url).query) == {
+        'member_q': ['ANNOTATOR'],
+        'member_page': ['2'],
+        'member': [str(member.pk)],
+        'saved': ['1'],
+    }
 
 
 def test_admin_manages_members_of_one_project(organization, projects):

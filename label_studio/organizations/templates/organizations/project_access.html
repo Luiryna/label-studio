@@ -27,21 +27,17 @@
       <p>Assign roles and choose which projects members can open.</p>
     </header>
 
-    {% if members %}
+    {% if member_page.paginator.count or member_search or selected_member %}
       <div class="access-layout">
-        <aside class="card member-panel" aria-labelledby="members-heading">
-          <h2 id="members-heading">Members <span class="count">{{ members|length }}</span></h2>
-          <nav class="member-list" aria-label="Select a member">
-            {% for member in members %}
-              <a class="member-row" href="?member={{ member.pk }}"{% if member.pk == selected_member.pk %} aria-current="true"{% endif %}>
-                <span class="avatar" aria-hidden="true">{{ member.user.get_initials }}</span>
-                <span class="member-text">
-                  <strong>{{ member.user.get_full_name|default:member.user.email }}</strong>
-                  <span>{{ member.get_role_display }}</span>
-                </span>
-              </a>
-            {% endfor %}
-          </nav>
+        <aside class="card member-panel" aria-labelledby="members-heading" data-member-panel>
+          <h2 id="members-heading">Members <span class="count" aria-live="polite" data-member-count>{{ member_page.paginator.count }}</span></h2>
+          <form class="member-search" method="get" action="{% url 'organizations:project-access' %}" data-member-search>
+            {% if selected_member %}<input type="hidden" name="member" value="{{ selected_member.pk }}">{% endif %}
+            <input class="picker-search" type="search" name="member_q" value="{{ member_search }}" maxlength="120" placeholder="Search members" aria-label="Search members by name or email" autocomplete="off">
+            <button class="picker-button" type="submit">Search</button>
+          </form>
+          <p class="member-feedback" role="alert" data-member-load-error hidden>Couldn’t load members. Try again.</p>
+          {% include 'organizations/project_access_members.html' %}
         </aside>
 
         {% if form %}
@@ -86,7 +82,7 @@
                 <p class="section-help" id="projects-help">Project selections apply to managers and annotators.</p>
                 {{ form.projects.errors }}
                 <div class="picker-toolbar" data-picker-toolbar hidden>
-                  <input class="project-search" type="search" placeholder="Search by project name" aria-label="Search by project name" data-project-search>
+                  <input class="picker-search" type="search" placeholder="Search by project name" aria-label="Search by project name" data-project-search>
                   <div class="picker-controls">
                     <div class="picker-filters" role="group" aria-label="Filter projects">
                       <button type="button" class="picker-button" data-project-filter="all" aria-pressed="true">All projects</button>
@@ -117,6 +113,11 @@
                 <button type="submit">Save access</button>
               </footer>
             </form>
+          </section>
+        {% else %}
+          <section class="card empty-members">
+            <h2>Select a member</h2>
+            <p>Choose a member to edit their role and project access.</p>
           </section>
         {% endif %}
       </div>
