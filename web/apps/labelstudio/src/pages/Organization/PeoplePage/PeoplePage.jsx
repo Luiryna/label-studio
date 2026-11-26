@@ -47,6 +47,9 @@ export const PeoplePage = () => {
           <Space />
 
           <Space>
+            <Button look="outlined" href={window.APP_SETTINGS.hostname + "/people/project-access/"}>
+              Project access
+            </Button>
             {isFF(FF_AUTH_TOKENS) && (
               <Button look="outlined" onClick={showApiTokenSettingsModal} aria-label="Show API token settings">
                 API Tokens Settings

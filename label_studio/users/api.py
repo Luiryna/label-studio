@@ -2,6 +2,7 @@
 
 import logging
 
+from core.api_permissions import SelfOrOrganizationAdmin
 from core.permissions import ViewClassPermission, all_permissions
 from django import forms
 from django.utils.decorators import method_decorator
@@ -126,6 +127,11 @@ logger = logging.getLogger(__name__)
     ),
 )
 class UserAPI(viewsets.ModelViewSet):
+    def get_permissions(self):
+        if self.action in {'retrieve', 'partial_update', 'avatar'}:
+            return [SelfOrOrganizationAdmin()]
+        return super().get_permissions()
+
     serializer_class = UserSerializer
     permission_required = ViewClassPermission(
         GET=all_permissions.organizations_change,

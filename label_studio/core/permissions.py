@@ -3,6 +3,7 @@
 import logging  # noqa: I001
 from typing import Optional
 
+from organizations.roles import OrganizationRole
 from pydantic import BaseModel, ConfigDict
 
 import rules
@@ -72,6 +73,48 @@ class ViewClassPermission(BaseModel):
     POST: Optional[str] = None
 
 
+ANNOTATOR_PERMISSIONS = frozenset(
+    {
+        all_permissions.projects_view,
+        all_permissions.tasks_view,
+        all_permissions.annotations_view,
+        all_permissions.annotations_create,
+        all_permissions.annotations_change,
+        all_permissions.annotations_delete,
+        all_permissions.views_view,
+        all_permissions.users_token_any,
+    }
+)
+MANAGER_PERMISSIONS = ANNOTATOR_PERMISSIONS | frozenset(
+    {
+        all_permissions.projects_change,
+        all_permissions.projects_reset_cache,
+        all_permissions.tasks_create,
+        all_permissions.tasks_change,
+        all_permissions.tasks_delete,
+        all_permissions.actions_perform,
+        all_permissions.predictions_any,
+        all_permissions.views_create,
+        all_permissions.views_change,
+        all_permissions.views_delete,
+        all_permissions.views_reset,
+    }
+)
+ROLE_PERMISSIONS = {
+    OrganizationRole.ANNOTATOR: ANNOTATOR_PERMISSIONS,
+    OrganizationRole.MANAGER: MANAGER_PERMISSIONS,
+    OrganizationRole.ADMIN: frozenset(permission for _, permission in all_permissions),
+}
+
+
+def available_permissions(user):
+    return sorted(ROLE_PERMISSIONS.get(user.project_access_role, ()))
+
+
+def has_project_role_permission(user, permission):
+    return user.is_authenticated and permission in ROLE_PERMISSIONS.get(user.project_access_role, ())
+
+
 def make_perm(name, pred, overwrite=False):
     if rules.perm_exists(name):
         if overwrite:
@@ -81,5 +124,13 @@ def make_perm(name, pred, overwrite=False):
     rules.add_perm(name, pred)
 
 
+def project_role_rule(permission):
+    @rules.predicate
+    def allowed(user, obj=None):
+        return has_project_role_permission(user, permission)
+
+    return allowed
+
+
 for _, permission_name in all_permissions:
-    make_perm(permission_name, rules.is_authenticated)
+    make_perm(permission_name, project_role_rule(permission_name))

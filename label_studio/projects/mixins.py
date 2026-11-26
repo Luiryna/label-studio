@@ -83,10 +83,10 @@ class ProjectMixin:
         )
 
     def has_permission(self, user):
-        # LSO always runs a single organization, so cross-org access does not exist by design;
-        # the only membership this has to reject is one that was revoked.
+        if not user.is_authenticated or not type(self).objects.for_user(user).filter(pk=self.pk).exists():
+            return False
         user.project = self  # link for activity log
-        return not (self.organization_id and self.organization.has_deleted(user))
+        return True
 
     def _can_use_overlap(self):
         """

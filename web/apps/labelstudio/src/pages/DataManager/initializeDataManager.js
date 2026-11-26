@@ -29,6 +29,7 @@ export const initializeDataManager = async (root, props, params, { isCancelled }
 
     const { ...settings } = root.dataset;
 
+    const canManageProject = window.APP_SETTINGS?.user?.projectAccessRole !== "annotator";
     const dmConfig = {
       root,
       projectId: params.id,
@@ -39,8 +40,8 @@ export const initializeDataManager = async (root, props, params, { isCancelled }
       showPreviews: false,
       apiEndpoints: APIConfig.endpoints,
       interfaces: {
-        import: true,
-        export: true,
+        import: canManageProject,
+        export: canManageProject,
         backButton: false,
         labelingHeader: false,
         autoAnnotation: params.autoAnnotation,

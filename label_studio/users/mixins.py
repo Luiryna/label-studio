@@ -1,13 +1,19 @@
+from django.utils.functional import cached_property
 from organizations.models import OrganizationMember
+from organizations.roles import OrganizationRole, get_active_role
 
 
 class UserMixin:
+    @cached_property
+    def project_access_role(self):
+        return get_active_role(self)
+
     @property
     def is_annotator(self):
-        return False
+        return self.project_access_role == OrganizationRole.ANNOTATOR
 
     def is_project_annotator(self, project):
-        return False
+        return self.is_annotator and self.active_organization_id == project.organization_id
 
     def get_role(self, organization_or_pk, project=None, acting=True, prefer_project_role=False):
         """Roles exist only in Label Studio Enterprise."""

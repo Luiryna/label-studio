@@ -242,9 +242,7 @@ DataManagerPage.context = ({ dmRef }) => {
   const [mode, setMode] = useState(dmRef?.mode ?? "explorer");
   const [instructionsTitle, setInstructionsTitle] = useState(null);
 
-  const links = {
-    "/settings": "Settings",
-  };
+  const links = window.APP_SETTINGS?.user?.projectAccessRole === "annotator" ? {} : { "/settings": "Settings" };
 
   const updateCrumbs = (currentMode) => {
     const isExplorer = currentMode === "explorer";

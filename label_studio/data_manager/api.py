@@ -601,9 +601,9 @@ class ProjectStateAPI(APIView):
 
         data.update(
             {
-                'can_delete_tasks': True,
-                'can_manage_annotations': True,
-                'can_manage_tasks': True,
+                'can_delete_tasks': not request.user.is_annotator,
+                'can_manage_annotations': not request.user.is_annotator,
+                'can_manage_tasks': not request.user.is_annotator,
                 'source_syncing': False,
                 'target_syncing': False,
                 'task_count': project.tasks.count(),

@@ -36,6 +36,7 @@ export const ProjectsList = ({ projects, currentPage, totalItems, loadNextPage, 
 };
 
 export const EmptyProjectsList = ({ openModal }) => {
+  const canCreate = window.APP_SETTINGS?.user?.projectAccessRole === "admin";
   return (
     <div className={cn("empty-projects-page").toClassName()}>
       <img
@@ -44,10 +45,13 @@ export const EmptyProjectsList = ({ openModal }) => {
         src={absoluteURL("/static/images/opossum_looking.png")}
       />
       <h1 className={cn("empty-projects-page").elem("header").toClassName()}>Heidi doesn't see any projects here!</h1>
-      <p>Create one and start labeling your data.</p>
-      <Button onClick={openModal} className="my-8" aria-label="Create new project">
-        Create Project
-      </Button>
+      {canCreate ? (
+        <Button onClick={openModal} className="my-8" aria-label="Create new project">
+          Create Project
+        </Button>
+      ) : (
+        <p>Ask an administrator to assign you to a project.</p>
+      )}
     </div>
   );
 };
@@ -99,7 +103,9 @@ const ProjectCard = ({ project }) => {
               <Dropdown.Trigger
                 content={
                   <Menu contextual>
-                    <Menu.Item href={`/projects/${project.id}/settings`}>Settings</Menu.Item>
+                    {window.APP_SETTINGS?.user?.projectAccessRole !== "annotator" && (
+                      <Menu.Item href={`/projects/${project.id}/settings`}>Settings</Menu.Item>
+                    )}
                     <Menu.Item href={`/projects/${project.id}/data?labeling=1`}>Label</Menu.Item>
                   </Menu>
                 }

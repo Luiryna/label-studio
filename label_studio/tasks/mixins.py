@@ -44,16 +44,15 @@ class TaskMixin:
 class AnnotationMixin:
     def has_permission(self, user: 'User') -> bool:  # noqa: F821
         """Called by Annotation#has_permission"""
-        return True
+        return not self.restricted_to_own_work(user, self.project) or self.completed_by_id == user.pk
 
     @classmethod
     def restricted_to_own_work(cls, user: 'User', project) -> bool:  # noqa: F821
         """Whether ``user`` may only access annotations and drafts they authored in ``project``.
 
-        The one rule behind the annotation object check, the annotation list and the draft endpoints.
-        LSE restricts annotators.
+        The annotation object check, annotation list and draft endpoints use the same rule.
         """
-        return False
+        return user.is_project_annotator(project)
 
     @classmethod
     def restrict_to_own_work(cls, queryset, user: 'User', project, author_field: str = 'completed_by'):  # noqa: F821

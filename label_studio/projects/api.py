@@ -177,7 +177,7 @@ class ProjectListAPI(generics.ListCreateAPIView):
         fields = self.get_requested_fields(serializer)
         sparse_fields = self.get_sparse_fields()
         filter = serializer.validated_data.get('filter')
-        projects = Project.objects.filter(organization=self.request.user.active_organization).order_by(
+        projects = Project.objects.for_user(self.request.user).order_by(
             F('pinned_at').desc(nulls_last=True), '-created_at'
         )
         search = serializer.validated_data.get('search')
@@ -264,12 +264,11 @@ class ProjectCountsListAPI(generics.ListAPIView):
         serializer = GetFieldsSerializer(data=self.request.query_params)
         serializer.is_valid(raise_exception=True)
         fields = serializer.validated_data.get('include')
-        # Same order as ProjectListAPI: paginating an unordered queryset returns unstable pages.
-        projects = (
-            Project.objects.with_counts(fields=fields)
-            .filter(organization=self.request.user.active_organization)
-            .order_by(F('pinned_at').desc(nulls_last=True), '-created_at')
+        # Use the same scope and ordering as ProjectListAPI.
+        projects = Project.objects.for_user(self.request.user).order_by(
+            F('pinned_at').desc(nulls_last=True), '-created_at'
         )
+        projects = ProjectManager.with_counts_annotate(projects, fields=fields)
 
         # Only annotate FSM state for UI/API consumption when FSM state fields are enabled
         if fsm_state_fields_enabled():
@@ -399,9 +398,7 @@ class ProjectAPI(generics.RetrieveUpdateDestroyAPIView):
         serializer = GetFieldsSerializer(data=self.request.query_params)
         serializer.is_valid(raise_exception=True)
         fields = serializer.validated_data.get('include')
-        projects = Project.objects.with_counts(fields=fields).filter(
-            organization=self.request.user.active_organization
-        )
+        projects = ProjectManager.with_counts_annotate(Project.objects.for_user(self.request.user), fields=fields)
 
         # Only annotate FSM state for UI/API consumption when FSM state fields are enabled
         if fsm_state_fields_enabled():
@@ -1092,10 +1089,13 @@ class ProjectSampleTask(generics.RetrieveAPIView):
 @extend_schema(exclude=True)
 class ProjectModelVersions(generics.RetrieveAPIView):
     parser_classes = (JSONParser,)
-    permission_required = all_permissions.projects_view
+    permission_required = ViewClassPermission(
+        GET=all_permissions.projects_view,
+        DELETE=all_permissions.projects_change,
+    )
 
     def get_queryset(self):
-        return Project.objects.filter(organization=self.request.user.active_organization)
+        return Project.objects.for_user(self.request.user)
 
     def get(self, request, *args, **kwargs):
         project = self.get_object()

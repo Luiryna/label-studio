@@ -99,6 +99,7 @@
 
     user: {
       id: {{ user.pk|json_dumps_ensure_ascii|safe }},
+      projectAccessRole: "{{ user.project_access_role|default_if_none:'' }}",
       username: "{{user.username}}",
       firstName: "{{user.first_name}}",
       lastName: "{{user.last_name}}",

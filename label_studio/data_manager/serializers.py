@@ -19,7 +19,7 @@ from projects.models import Project
 from psycopg import errors as pg_errors
 from rest_framework import serializers, status
 from rest_framework.exceptions import APIException, PermissionDenied
-from tasks.models import Task
+from tasks.models import Annotation, Task
 from tasks.ordering import (
     get_task_annotations_queryset,
     get_task_predictions_queryset,
@@ -846,6 +846,9 @@ class DataManagerTaskSerializer(TaskSerializer):
 
         ordering = self.context.get('annotations_ordering')
         annotations = get_task_annotations_queryset(task, ordering, include_completed_by=True)
+        request = self.context.get('request')
+        if request is not None:
+            annotations = Annotation.restrict_to_own_work(annotations, request.user, task.project)
 
         # Use stub serializer if requested
         if self.context.get('annotations_stub'):

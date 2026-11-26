@@ -2,6 +2,7 @@
 
 from django.urls import include, path
 from organizations import api, views
+from organizations.project_access import project_access
 
 app_name = 'organizations'
 
@@ -10,6 +11,7 @@ app_name = 'organizations'
 _urlpatterns = [
     # get organization page
     path('', views.organization_people_list, name='organization-index'),
+    path('project-access/', project_access, name='project-access'),
 ]
 
 # API URLs

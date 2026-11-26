@@ -206,7 +206,7 @@ class TaskListAPI(DMTaskListAPI):
 
     def filter_queryset(self, queryset):
         queryset = super().filter_queryset(queryset)
-        return queryset.filter(project__organization=self.request.user.active_organization)
+        return filter_accessible(queryset, self.request.user)
 
     def get_requested_project(self):
         """Resolve the `project` from the request body and check the caller's access to it."""
@@ -491,7 +491,7 @@ class TaskAPI(generics.RetrieveUpdateDestroyAPIView):
         # First check permissions using a lightweight query
         # select_related('project') avoids extra query when permission check accesses task.project
         lean_task = generics.get_object_or_404(
-            Task.objects.filter(project__organization=self.request.user.active_organization).select_related('project'),
+            filter_accessible(Task.objects.all(), self.request.user).select_related('project'),
             pk=task_id,
         )
         self.check_object_permissions(self.request, lean_task)
@@ -1008,6 +1008,8 @@ class AnnotationAPI(generics.RetrieveUpdateDestroyAPIView):
 
     def perform_update(self, serializer):
         annotation = serializer.instance
+        if self.request.user.is_project_annotator(annotation.project):
+            serializer.validated_data.pop('completed_by', None)
         completed_by = serializer.validated_data.get('completed_by')
         # clients resend the current author, who may have left the organization since
         if completed_by is not None and completed_by.id != annotation.completed_by_id:
@@ -1167,6 +1169,8 @@ class AnnotationsListAPI(GetParentObjectMixin, generics.ListCreateAPIView):
         user = self.request.user
 
         check_annotation_parents(task, ser.validated_data)
+        if user.is_project_annotator(task.project):
+            ser.validated_data['completed_by'] = user
         check_annotation_author(task.project, ser.validated_data.get('completed_by'))
         strip_ground_truth_unless_allowed(ser.validated_data, user, task.project)
 
@@ -1266,8 +1270,10 @@ class AnnotationDraftListAPI(generics.ListCreateAPIView):
         # When an annotation_id is supplied in the URL, make sure the annotation still exists before
         # persisting the draft. Otherwise the INSERT violates the annotation_id foreign key (the
         # annotation may have been deleted between the client loading the task and submitting the draft).
-        if annotation_id is not None and not Annotation.objects.filter(pk=annotation_id, task=task).exists():
-            raise NotFound(f'Annotation {annotation_id} does not exist')
+        if annotation_id is not None:
+            annotations = Annotation.restrict_to_own_work(Annotation.objects.filter(task=task), user, task.project)
+            if not annotations.filter(pk=annotation_id).exists():
+                raise NotFound(f'Annotation {annotation_id} does not exist')
         serializer.save(task_id=task.id, annotation_id=annotation_id, user=self.request.user)
 
 

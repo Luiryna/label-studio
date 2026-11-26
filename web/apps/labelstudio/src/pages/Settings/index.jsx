@@ -10,6 +10,7 @@ import { StorageSettings } from "./StorageSettings/StorageSettings";
 import "./settings.prefix.css";
 
 export const MenuLayout = ({ children, ...routeProps }) => {
+  const isAdmin = window.APP_SETTINGS?.user?.projectAccessRole === "admin";
   return (
     <SidebarMenu
       menuItems={[
@@ -18,9 +19,7 @@ export const MenuLayout = ({ children, ...routeProps }) => {
         AnnotationSettings,
         MachineLearningSettings,
         PredictionsSettings,
-        StorageSettings,
-        WebhookPage,
-        DangerZone,
+        ...(isAdmin ? [StorageSettings, WebhookPage, DangerZone] : []),
       ].filter(Boolean)}
       path={routeProps.match.url}
       children={children}

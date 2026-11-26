@@ -10,6 +10,7 @@ from django.db.models import Count, Q
 from django.utils import timezone
 from django.utils.functional import cached_property
 from django.utils.translation import gettext_lazy as _
+from organizations.roles import OrganizationRole
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +40,12 @@ class OrganizationMember(OrganizationMemberMixin, models.Model):
     )
     organization = models.ForeignKey(
         'organizations.Organization', on_delete=models.CASCADE, help_text='Organization ID'
+    )
+    role = models.CharField(
+        max_length=16,
+        choices=OrganizationRole.choices,
+        default=OrganizationRole.ANNOTATOR,
+        db_default=OrganizationRole.ANNOTATOR,
     )
 
     created_at = models.DateTimeField(_('created at'), auto_now_add=True)

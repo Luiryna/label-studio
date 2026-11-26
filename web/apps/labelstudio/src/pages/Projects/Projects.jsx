@@ -113,7 +113,10 @@ export const ProjectsPage = () => {
   React.useEffect(() => {
     // there is a nice page with Create button when list is empty
     // so don't show the context button in that case
-    setContextProps({ openModal, showButton: projectsList.length > 0 });
+    setContextProps({
+      openModal,
+      showButton: projectsList.length > 0 && window.APP_SETTINGS?.user?.projectAccessRole === "admin",
+    });
   }, [projectsList.length]);
 
   return (

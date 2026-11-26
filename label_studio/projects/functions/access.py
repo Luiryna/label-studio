@@ -12,10 +12,7 @@ def accessible_projects(user):
     project by project. LSE overrides it through `settings.ACCESSIBLE_PROJECTS_FUNCTION` with its role and
     workspace rules (project-list visibility).
     """
-    organization = user.active_organization
-    if organization is None or organization.has_deleted(user):
-        return Project.objects.none()
-    return Project.objects.filter(organization=organization)
+    return Project.objects.for_user(user)
 
 
 def filter_accessible(queryset, user, project_field='project'):
@@ -32,9 +29,7 @@ def filter_accessible(queryset, user, project_field='project'):
 def get_permitted_project(user, pk):
     """The project ``pk`` in the user's active organization, if ``Project.has_permission`` allows the user.
 
-    ``Project.objects.for_user`` only filters by organization; endpoints that load a project from the URL
-    and then read or change its rows need the membership check too. Raises 404 for an unknown project and
-    DRF ``PermissionDenied`` (403) when the user may not access it, so call it from DRF views only.
+    Raises 404 for projects outside the user's scope. The object check also applies downstream policies.
     """
     project = get_object_or_404(Project.objects.for_user(user), pk=pk)
     if not project.has_permission(user):

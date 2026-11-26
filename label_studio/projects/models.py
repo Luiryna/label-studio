@@ -110,7 +110,14 @@ class ProjectManager(models.Manager):
         return ProjectQuerySetWithFSM(self.model, using=self._db)
 
     def for_user(self, user):
-        return self.get_queryset().filter(organization=user.active_organization)
+        from organizations.roles import OrganizationRole
+
+        queryset = self.get_queryset().filter(organization_id=user.active_organization_id)
+        if user.project_access_role == OrganizationRole.ADMIN:
+            return queryset
+        if user.project_access_role in (OrganizationRole.MANAGER, OrganizationRole.ANNOTATOR):
+            return queryset.filter(members__user=user, members__enabled=True).distinct()
+        return queryset.none()
 
     def with_state(self):
         """

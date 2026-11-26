@@ -13,6 +13,7 @@ from importlib import import_module
 from typing import Callable, Optional, TypedDict, Union
 
 from core.feature_flags import flag_set
+from core.permissions import has_project_role_permission
 from core.utils.common import load_func
 from django.conf import settings
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -60,7 +61,7 @@ def check_action_permission(user, action, project):
     if not isinstance(permissions, list):
         permissions = [permissions]
     for permission in permissions:
-        if not user.has_perm(permission):
+        if not has_project_role_permission(user, permission):
             return False
     return True
 

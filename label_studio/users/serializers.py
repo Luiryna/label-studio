@@ -1,6 +1,6 @@
 """This file and its contents are licensed under the Apache License 2.0. Please see the included NOTICE for copyright information and LICENSE for a copy of the license."""
 
-from core.permissions import all_permissions
+from core.permissions import available_permissions
 from core.utils.common import load_func
 from django.conf import settings
 from rest_flex_fields import FlexFieldsModelSerializer
@@ -188,12 +188,13 @@ class BaseUserSerializerUpdate(BaseUserSerializer):
 
 class BaseWhoAmIUserSerializer(BaseUserSerializer):
     permissions = serializers.SerializerMethodField()
+    project_access_role = serializers.CharField(read_only=True)
 
     class Meta(BaseUserSerializer.Meta):
-        fields = BaseUserSerializer.Meta.fields + ('permissions',)
+        fields = BaseUserSerializer.Meta.fields + ('permissions', 'project_access_role')
 
     def get_permissions(self, user) -> list[str]:
-        return [perm for _, perm in all_permissions]
+        return available_permissions(user)
 
 
 class UserSimpleSerializer(BaseUserSerializer):
