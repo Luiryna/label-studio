@@ -150,8 +150,8 @@
 		selectPage.disabled = visible.length === 0;
 		selectPage.textContent =
 			visible.length > 0 && visible.every(({ checkbox }) => checkbox.checked)
-				? "Clear this page"
-				: "Select this page";
+				? "Clear selections on this page"
+				: "Select all on this page";
 		list.hidden = matches.length === 0;
 		empty.hidden = matches.length > 0;
 		if (!empty.hidden) {

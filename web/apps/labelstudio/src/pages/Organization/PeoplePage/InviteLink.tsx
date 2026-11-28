@@ -50,22 +50,8 @@ const InvitationModal = () => {
     <div className={cn("invite").toClassName()}>
       <Input value={link} style={{ width: "100%" }} readOnly />
       <Typography size="small" className="text-neutral-content-subtler mt-base mb-wider">
-        Invite members to join your Label Studio instance. People that you invite have full access to all of your
-        projects.{" "}
-        <a
-          href="https://labelstud.io/guide/signup.html"
-          target="_blank"
-          rel="noreferrer"
-          className="hover:underline"
-          onClick={() =>
-            __lsa("docs.organization.add_people.learn_more", {
-              href: "https://labelstud.io/guide/signup.html",
-            })
-          }
-        >
-          Learn more
-        </a>
-        .
+        Share this link to invite someone to the organization. After they join, use Project access to set their role and
+        choose which projects they can open.
       </Typography>
     </div>
   );
@@ -78,14 +64,8 @@ const InvitationFooter = () => {
   return (
     <Space spread>
       <Space>
-        <Button
-          variant="negative"
-          look="outlined"
-          style={{ width: 170 }}
-          onClick={() => refetch()}
-          aria-label="Refresh invite link"
-        >
-          Reset Link
+        <Button variant="negative" look="outlined" style={{ width: 170 }} onClick={() => refetch()}>
+          Replace invite link
         </Button>
       </Space>
       <Space>

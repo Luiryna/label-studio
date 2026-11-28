@@ -121,7 +121,7 @@ const ProjectCard = ({ project, onManageAccess }) => {
                     {role !== "annotator" && <Menu.Item href={`/projects/${project.id}/settings`}>Settings</Menu.Item>}
                     {role === "admin" && (
                       <Menu.Item asButton onClick={() => onManageAccess({ project, trigger: optionsButton.current })}>
-                        Manage access
+                        Manage project access
                       </Menu.Item>
                     )}
                     <Menu.Item href={`/projects/${project.id}/data?labeling=1`}>Label</Menu.Item>

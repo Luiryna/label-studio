@@ -287,7 +287,9 @@ h2 {
 	padding: 0;
 	border: 0;
 }
-.access-section legend {
+.access-section legend,
+.admin-access-note h3 {
+	margin: 0;
 	padding: 0;
 	font-size: 17px;
 	font-weight: 600;
@@ -296,6 +298,16 @@ h2 {
 	color: var(--muted);
 	font-size: 14px;
 	margin-top: 2px;
+}
+.admin-access-note {
+	display: none;
+}
+.access-form:has(input[name="role"][value="admin"]:checked) .admin-access-note {
+	display: block;
+}
+.access-form:has(input[name="role"][value="admin"]:checked)
+	[data-project-picker]:not([data-project-errors]) {
+	display: none;
 }
 .role-options {
 	display: grid;
@@ -415,7 +427,10 @@ input[type="checkbox"] {
 	color: var(--text);
 	font-size: 14px;
 }
-.picker-button:hover:not(:disabled),
+.picker-button:hover:not(:disabled, [aria-pressed="true"]) {
+	border-color: var(--selection-border);
+	background: var(--page);
+}
 .picker-button[aria-pressed="true"] {
 	border-color: var(--selection-border);
 	background: var(--selection);

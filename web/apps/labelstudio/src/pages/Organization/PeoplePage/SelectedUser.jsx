@@ -116,7 +116,7 @@ const RemoveMember = ({ user, organizationId, onRemoved }) => {
           setOpen(true);
         }}
       >
-        Remove member
+        Remove from organization
       </Button>
       <ModalWindow
         open={open}
@@ -125,7 +125,7 @@ const RemoveMember = ({ user, organizationId, onRemoved }) => {
           event.preventDefault();
           trigger.current?.focus();
         }}
-        title="Remove member?"
+        title="Remove from organization?"
         size="small"
         trapFocus
         closeOnScrimClick={false}

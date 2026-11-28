@@ -1,14 +1,18 @@
-import { Badge, Button, Checkbox, ModalWindow, SearchInput, useToast } from "@humansignal/ui";
-import { useEffect, useRef, useState } from "react";
+import { Badge, Button, Checkbox, ModalWindow, SearchInput, SegmentedControl, useToast } from "@humansignal/ui";
+import { useEffect, useState } from "react";
 import { API } from "../../providers/ApiProvider";
+
+const memberFilters = [
+  { value: "all", label: "All members" },
+  { value: "current", label: "With access now" },
+];
 
 export const ProjectMembersModal = ({ project, onClose, onCloseAutoFocus }) => {
   const toast = useToast();
-  const searchInput = useRef(null);
   const [members, setMembers] = useState(null);
   const [selected, setSelected] = useState(() => new Set());
   const [query, setQuery] = useState("");
-  const [assignedOnly, setAssignedOnly] = useState(false);
+  const [memberFilter, setMemberFilter] = useState("all");
   const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -31,11 +35,13 @@ export const ProjectMembersModal = ({ project, onClose, onCloseAutoFocus }) => {
   }, [project.id]);
 
   const search = query.trim().normalize("NFC").toLocaleLowerCase();
+  const searchTerms = search ? search.split(/\s+/) : [];
   const matches = members?.filter((member) => {
     const text = `${member.name} ${member.email}`.normalize("NFC").toLocaleLowerCase();
-    return (!assignedOnly || selected.has(member.id)) && search.split(/\s+/).every((term) => text.includes(term));
+    return (memberFilter === "all" || member.assigned) && searchTerms.every((term) => text.includes(term));
   });
   const changed = members?.some((member) => member.assigned !== selected.has(member.id));
+  const accessCount = `${selected.size} ${selected.size === 1 ? "member" : "members"}`;
 
   function toggleMember(id, checked) {
     setSelected((previous) => {
@@ -44,7 +50,6 @@ export const ProjectMembersModal = ({ project, onClose, onCloseAutoFocus }) => {
       else next.delete(id);
       return next;
     });
-    if (assignedOnly && !checked) searchInput.current?.focus();
   }
 
   async function save() {
@@ -70,17 +75,24 @@ export const ProjectMembersModal = ({ project, onClose, onCloseAutoFocus }) => {
     <ModalWindow
       open
       size="small"
-      title="Manage access"
+      title="Manage project access"
       description={project.title}
       trapFocus
       closeOnScrimClick={false}
       onOpenChange={(open) => !open && !saving && onClose()}
       onCloseAutoFocus={onCloseAutoFocus}
-      footerMeta={members?.length > 0 ? <span role="status">{selected.size} assigned</span> : undefined}
+      footerClassName="flex-wrap"
+      footerMeta={
+        members?.length > 0 ? (
+          <span role="status">
+            {changed ? `${accessCount} with access after saving` : `${accessCount} with access`}
+          </span>
+        ) : undefined
+      }
       footer={
         <div className="flex gap-tight">
           <Button look="outlined" variant="neutral" disabled={saving} onClick={onClose}>
-            Cancel
+            {changed ? "Cancel" : "Close"}
           </Button>
           <Button disabled={!changed || saving} onClick={save}>
             {saving ? "Saving…" : "Save access"}
@@ -98,23 +110,20 @@ export const ProjectMembersModal = ({ project, onClose, onCloseAutoFocus }) => {
         </p>
       ) : (
         <div className="flex flex-col gap-base">
-          <div className="flex flex-wrap items-center gap-tight">
-            <SearchInput
-              ref={searchInput}
-              wrapperClassName="min-w-48 flex-1"
-              placeholder="Search by name or email"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-            <Button
-              look={assignedOnly ? "filled" : "outlined"}
-              variant={assignedOnly ? "primary" : "neutral"}
-              aria-pressed={assignedOnly}
-              onClick={() => setAssignedOnly(!assignedOnly)}
-            >
-              Assigned only
-            </Button>
-          </div>
+          <p className="text-neutral-content-subtler">Check who should have access to this project, then save.</p>
+          <SearchInput
+            placeholder="Search by name or email"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+          <SegmentedControl
+            aria-label="Show members"
+            selectedOption={memberFilter}
+            options={memberFilters}
+            onChange={setMemberFilter}
+            size="small"
+            className="self-start"
+          />
           {matches.length > 0 ? (
             <ul aria-label="Project members" className="max-h-72 overflow-auto rounded-md border border-neutral-border">
               {matches.map((member) => (
@@ -141,7 +150,7 @@ export const ProjectMembersModal = ({ project, onClose, onCloseAutoFocus }) => {
             </ul>
           ) : (
             <p className="text-neutral-content-subtler" role="status">
-              {search ? "No members match your search." : "No members are assigned to this project."}
+              {search ? "No members in this view match your search." : "No managers or annotators have access yet."}
             </p>
           )}
         </div>

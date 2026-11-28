@@ -60,7 +60,7 @@ export const PasswordResetAction = ({ user, organizationId }) => {
   return (
     <>
       <Button ref={trigger} look="outlined" onClick={() => setOpen(true)}>
-        Reset password
+        Create password reset link
       </Button>
       <ModalWindow
         open={open}
@@ -98,7 +98,7 @@ export const PasswordResetAction = ({ user, organizationId }) => {
             </>
           ) : (
             <p>
-              Create a link for <strong className="break-all">{user.email}</strong> to choose a new password.
+              Create a one-time link so <strong className="break-all">{user.email}</strong> can choose a new password.
             </p>
           )}
           {error && (

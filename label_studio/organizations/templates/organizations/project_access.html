@@ -24,7 +24,7 @@
   <main class="workspace">
     <header class="page-heading">
       <h1>Project access</h1>
-      <p>Assign roles and choose which projects members can open.</p>
+      <p>Select a member to edit their role and project access.</p>
     </header>
 
     {% if member_page.paginator.count or member_search or selected_member %}
@@ -53,12 +53,12 @@
             </header>
 
             {% if saved %}<p class="notice" role="status">Project access saved.</p>{% endif %}
-            <form method="post">
+            <form method="post" class="access-form">
               {% csrf_token %}
               <input type="hidden" name="member" value="{{ selected_member.pk }}">
               {{ form.non_field_errors }}
               <fieldset class="access-section">
-                <legend>Role</legend>
+                <legend>Organization role</legend>
                 {{ form.role.errors }}
                 <div class="role-options">
                   {% for option in form.role %}
@@ -67,9 +67,9 @@
                       <span>
                         <strong>{{ option.choice_label }}</strong>
                         <small>
-                          {% if option.data.value == 'admin' %}Manages members and all projects.
-                          {% elif option.data.value == 'manager' %}Edits assigned projects and their annotations.
-                          {% else %}Labels tasks in assigned projects.{% endif %}
+                          {% if option.data.value == 'admin' %}Manages member access and every project.
+                          {% elif option.data.value == 'manager' %}Edits assigned projects and all annotations in them.
+                          {% else %}Labels tasks in projects they can access.{% endif %}
                         </small>
                       </span>
                     </label>
@@ -77,19 +77,23 @@
                 </div>
               </fieldset>
 
-              <fieldset class="access-section" aria-describedby="projects-help" data-project-picker>
+              <div class="access-section admin-access-note">
+                <h3>Project access</h3>
+                <p class="section-help">Administrators can open every project in the organization.</p>
+              </div>
+              <fieldset class="access-section" aria-describedby="projects-help" data-project-picker{% if form.projects.errors %} data-project-errors{% endif %}>
                 <legend>Projects <span class="selection-count" data-selection-count aria-live="polite" hidden></span></legend>
-                <p class="section-help" id="projects-help">Project selections apply to managers and annotators.</p>
+                <p class="section-help" id="projects-help">Check which projects this member should be able to open.</p>
                 {{ form.projects.errors }}
                 <div class="picker-toolbar" data-picker-toolbar hidden>
                   <input class="picker-search" type="search" placeholder="Search by project name" aria-label="Search by project name" data-project-search>
                   <div class="picker-controls">
                     <div class="picker-filters" role="group" aria-label="Filter projects">
                       <button type="button" class="picker-button" data-project-filter="all" aria-pressed="true">All projects</button>
-                      <button type="button" class="picker-button" data-project-filter="selected" aria-pressed="false">Selected</button>
-                      <button type="button" class="picker-button" data-project-filter="unselected" aria-pressed="false">Unselected</button>
+                      <button type="button" class="picker-button" data-project-filter="selected" aria-pressed="false">Selected for access</button>
+                      <button type="button" class="picker-button" data-project-filter="unselected" aria-pressed="false">Not selected</button>
                     </div>
-                    <button type="button" class="picker-button" data-select-page>Select this page</button>
+                    <button type="button" class="picker-button" data-select-page>Select all on this page</button>
                   </div>
                 </div>
                 <div class="project-list" data-project-list>
