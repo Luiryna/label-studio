@@ -55,11 +55,11 @@ export const PeopleList = ({ organizationId, onSelect, selectedUser, defaultSele
   );
 
   const selectUser = useCallback(
-    (user) => {
+    (user, canResetPassword) => {
       if (selectedUser?.id === user.id) {
         onSelect?.(null);
       } else {
-        onSelect?.(user);
+        onSelect?.({ ...user, canResetPassword });
       }
     },
     [onSelect, selectedUser],
@@ -75,7 +75,7 @@ export const PeopleList = ({ organizationId, onSelect, selectedUser, defaultSele
       restoredSelection.current = true;
       const selected = usersList.find(({ user }) => user.id === Number(defaultSelected));
 
-      if (selected) selectUser(selected.user);
+      if (selected) selectUser(selected.user, selected.can_reset_password);
     }
   }, [usersList, defaultSelected, selectUser]);
 
@@ -95,14 +95,14 @@ export const PeopleList = ({ organizationId, onSelect, selectedUser, defaultSele
                 <div className={cn("people-list").elem("column").mix("last-activity").toClassName()}>Last Activity</div>
               </div>
               <div className={cn("people-list").elem("body").toClassName()}>
-                {usersList.map(({ user, role_label }) => {
+                {usersList.map(({ user, role_label, can_reset_password }) => {
                   const active = user.id === selectedUser?.id;
 
                   return (
                     <div
                       key={`user-${user.id}`}
                       className={cn("people-list").elem("user").mod({ active }).toClassName()}
-                      onClick={() => selectUser(user)}
+                      onClick={() => selectUser(user, can_reset_password)}
                     >
                       <div className={cn("people-list").elem("field").mix("avatar").toClassName()}>
                         <CopyableTooltip title={`User ID: ${user.id}`} textForCopy={user.id}>
@@ -115,7 +115,7 @@ export const PeopleList = ({ organizationId, onSelect, selectedUser, defaultSele
                           className="text-left hover:underline"
                           onClick={(event) => {
                             event.stopPropagation();
-                            selectUser(user);
+                            selectUser(user, can_reset_password);
                           }}
                         >
                           {user.email}

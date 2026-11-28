@@ -3,6 +3,7 @@
 from django.urls import include, path
 from organizations import api, views
 from organizations.project_access import project_access
+from users.password_reset import MemberPasswordResetLinkAPI
 
 app_name = 'organizations'
 
@@ -22,6 +23,11 @@ _api_urlpattens = [
     path('<int:pk>', api.OrganizationAPI.as_view(), name='organization-detail'),
     # organization memberships list viewset
     path('<int:pk>/memberships', api.OrganizationMemberListAPI.as_view(), name='organization-memberships-list'),
+    path(
+        '<int:pk>/memberships/<int:user_pk>/password-reset/',
+        MemberPasswordResetLinkAPI.as_view(),
+        name='organization-membership-password-reset',
+    ),
     path(
         '<int:pk>/memberships/<int:user_pk>/',
         api.OrganizationMemberDetailAPI.as_view(),

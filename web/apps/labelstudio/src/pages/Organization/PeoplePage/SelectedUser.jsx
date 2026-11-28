@@ -5,6 +5,7 @@ import { IconCross } from "@humansignal/icons";
 import { Avatar, Button, ModalWindow, useToast } from "@humansignal/ui";
 import { API } from "../../../providers/ApiProvider";
 import { cn } from "../../../utils/bem";
+import { PasswordResetAction } from "./PasswordResetAction";
 import "./SelectedUser.prefix.css";
 
 const UserProjectsLinks = ({ projects }) => {
@@ -74,7 +75,12 @@ export const SelectedUser = ({ user, organizationId, canRemove, onClose, onRemov
       <p className={cn("user-info").elem("last-active").toClassName()}>
         Last activity on: {format(new Date(user.last_activity), "dd MMM yyyy, KK:mm a")}
       </p>
-      {canRemove && <RemoveMember user={user} organizationId={organizationId} onRemoved={onRemoved} />}
+      {(user.canResetPassword || canRemove) && (
+        <div className="mt-wide flex flex-wrap gap-tight border-t border-neutral-border pt-base">
+          {user.canResetPassword && <PasswordResetAction user={user} organizationId={organizationId} />}
+          {canRemove && <RemoveMember user={user} organizationId={organizationId} onRemoved={onRemoved} />}
+        </div>
+      )}
     </div>
   );
 };
@@ -100,7 +106,7 @@ const RemoveMember = ({ user, organizationId, onRemoved }) => {
   }
 
   return (
-    <div className="mt-wide border-t border-neutral-border pt-base">
+    <>
       <Button
         ref={trigger}
         look="outlined"
@@ -144,6 +150,6 @@ const RemoveMember = ({ user, organizationId, onRemoved }) => {
           </p>
         )}
       </ModalWindow>
-    </div>
+    </>
   );
 };

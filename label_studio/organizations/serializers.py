@@ -72,12 +72,21 @@ class UserOrganizationMemberListSerializer(UserSerializer):
 class OrganizationMemberListSerializer(DynamicFieldsMixin, serializers.ModelSerializer):
     user = UserOrganizationMemberListSerializer()
     role_label = serializers.SerializerMethodField()
+    can_reset_password = serializers.BooleanField(read_only=True)
     created_projects = serializers.SerializerMethodField(read_only=True)
     contributed_to_projects = serializers.SerializerMethodField(read_only=True)
 
     class Meta:
         model = OrganizationMember
-        fields = ['id', 'organization', 'user', 'role_label', 'created_projects', 'contributed_to_projects']
+        fields = [
+            'id',
+            'organization',
+            'user',
+            'role_label',
+            'can_reset_password',
+            'created_projects',
+            'contributed_to_projects',
+        ]
 
     def get_role_label(self, member) -> str | None:
         request = self.context.get('request')

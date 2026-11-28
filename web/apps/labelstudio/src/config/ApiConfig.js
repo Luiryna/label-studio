@@ -14,6 +14,7 @@ export const API_CONFIG = {
     memberships: "/organizations/:pk/memberships",
     userMemberships: "/organizations/:pk/memberships/:userPk",
     removeOrganizationMember: "DELETE:/organizations/:pk/memberships/:userPk/",
+    createMemberPasswordResetLink: "POST:/organizations/:pk/memberships/:userPk/password-reset/",
     inviteLink: "/invite",
     resetInviteLink: "POST:/invite/reset-token",
 

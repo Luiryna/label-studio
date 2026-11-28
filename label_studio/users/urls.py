@@ -8,6 +8,7 @@ from django.urls import path, re_path
 from django.views.static import serve
 from rest_framework import routers
 from users import api, views
+from users.password_reset import member_password_reset, member_password_reset_complete
 from users.product_tours import api as product_tours_api
 
 router = routers.DefaultRouter()
@@ -20,6 +21,8 @@ urlpatterns = [
     path('user/signup/', views.user_signup, name='user-signup'),
     path('user/account/', views.user_account, name='user-account'),
     path('user/reauthenticate/', views.user_reauthenticate, name='user-reauthenticate'),
+    path('user/password-reset/', member_password_reset, name='member-password-reset'),
+    path('user/password-reset/complete/', member_password_reset_complete, name='member-password-reset-complete'),
     path('user/account/<sub_path>', views.user_account, name='user-account-anything'),
     re_path(r'^logout/?$', views.logout, name='logout'),
     # Token

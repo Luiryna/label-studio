@@ -7,6 +7,7 @@ from core.mixins import GetParentObjectMixin
 from core.utils.common import load_func
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Exists, OuterRef
 from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.utils.functional import cached_property
@@ -32,6 +33,7 @@ from rest_framework.response import Response
 from rest_framework.settings import api_settings
 from rest_framework.views import APIView
 from tasks.models import Annotation
+from users.password_reset import eligible_password_reset_members
 
 from label_studio.core.permissions import ViewClassPermission, all_permissions
 from label_studio.core.utils.params import bool_from_request
@@ -209,6 +211,9 @@ class OrganizationMemberListAPI(generics.ListAPIView):
 
         if bool_from_request(self.request.GET, 'exclude_removed', False):
             members = members.filter(deleted_at__isnull=True)
+        if org.pk == self.request.user.active_organization_id:
+            resettable = eligible_password_reset_members(self.request.user.pk, org.pk).filter(pk=OuterRef('pk'))
+            members = members.annotate(can_reset_password=Exists(resettable))
         return members.prefetch_related('user__om_through').order_by('user__username')
 
     def list(self, request, *args, **kwargs):
